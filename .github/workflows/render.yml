@@ -1,0 +1,84 @@
+name: Render Ombak Bono
+
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "Skala render (0.5 = preview, 1 = 1080x1920, 1.3333 = 2K final)"
+        required: true
+        default: "1.3333"
+        type: choice
+        options:
+          - "0.5"
+          - "1"
+          - "1.3333"
+  push:
+    branches: [main]
+    paths:
+      - ".render-trigger"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Ambil kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Pastikan browser render tersedia
+        run: npx remotion browser ensure
+
+      - name: Render video per potongan 600 frame
+        shell: bash
+        env:
+          SCALE: ${{ inputs.scale || '1.3333' }}
+        run: |
+          set -e
+          mkdir -p out/chunks
+          RANGES="0-599 600-1199 1200-1799 1800-2399 2400-2621"
+          i=0
+          for r in $RANGES; do
+            i=$((i+1))
+            echo "=== Chunk $i frames $r ==="
+            npx remotion render src/index.ts OmbakBono "out/chunks/chunk_$i.mp4" \
+              --codec h264 --crf 16 --scale "$SCALE" --concurrency=2 --frames=$r \
+              --timeout=180000 --log=warn
+            echo "file 'chunks/chunk_$i.mp4'" >> out/concat.txt
+          done
+          ffmpeg -y -nostdin -f concat -safe 0 -i out/concat.txt -c copy out/video-silent.mp4
+
+      - name: Mux audio final
+        shell: bash
+        run: |
+          set -e
+          base64 -d public/mix.mp3.b64 > /tmp/mix.mp3
+          ffmpeg -y -nostdin -i out/video-silent.mp4 -i /tmp/mix.mp3 \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
+            -movflags +faststart -shortest out/final.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,width,height -of default=noprint_wrappers=1 out/final.mp4
+
+      - name: Render cover
+        shell: bash
+        env:
+          SCALE: ${{ inputs.scale || '1.3333' }}
+        run: |
+          npx remotion still src/index.ts OmbakCover out/cover.png --scale "$SCALE" --timeout=180000 --log=warn
+          ls -lh out/final.mp4 out/cover.png
+
+      - name: Upload hasil render
+        uses: actions/upload-artifact@v4
+        with:
+          name: ombak-bono-final
+          path: |
+            out/final.mp4
+            out/cover.png
+          if-no-files-found: error
+          retention-days: 14
