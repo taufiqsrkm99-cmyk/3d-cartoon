@@ -1,0 +1,71 @@
+name: Render Kalap 12.12
+
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "Skala render (0.5 = preview, 1 = 1080x1920, 1.3333 = 2K final)"
+        required: true
+        default: "1.3333"
+        type: choice
+        options:
+          - "0.5"
+          - "1"
+          - "1.3333"
+  push:
+    branches: [kalap-1212]
+    paths:
+      - ".render-trigger"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chunk: 1, frames: "0-454" }
+          - { chunk: 2, frames: "455-909" }
+          - { chunk: 3, frames: "910-1364" }
+          - { chunk: 4, frames: "1365-1819" }
+          - { chunk: 5, frames: "1820-2273" }
+    steps:
+      - name: Ambil kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Pastikan browser render tersedia
+        run: npx remotion browser ensure
+
+      - name: Render chunk ${{ matrix.chunk }} frame ${{ matrix.frames }}
+        env:
+          SCALE: ${{ inputs.scale || '1.3333' }}
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Kalap1212 "out/chunk_${{ matrix.chunk }}.mp4" \
+            --codec h264 --crf 16 --scale "$SCALE" --concurrency=2 --frames=${{ matrix.frames }} \
+            --timeout=180000 --log=warn
+
+      - name: Render cover (chunk 1 saja)
+        if: matrix.chunk == 1
+        env:
+          SCALE: ${{ inputs.scale || '1.3333' }}
+        run: npx remotion still src/index.ts KalapCover out/cover.png --scale "$SCALE" --timeout=180000 --log=warn
+
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: kalap-chunk-${{ matrix.chunk }}
+          path: |
+            out/chunk_${{ matrix.chunk }}.mp4
+            out/cover.png
+          if-no-files-found: error
+          retention-days: 14
