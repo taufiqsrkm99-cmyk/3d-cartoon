@@ -75,6 +75,7 @@ export class World {
   private crestFoam: THREE.Mesh; private crestFoamPos: Float32Array; private toeFoam: THREE.Mesh; private toeFoamPos: Float32Array;
   private moonGlitter: THREE.Mesh;
   private heroBoat: THREE.Group; private board: THREE.Mesh;
+  private mooredBoats: { g: THREE.Group; x: number; z: number; yaw: number }[] = [];
   private stream: THREE.Mesh; private puddle: THREE.Mesh; private jug: THREE.Group;
   private frustum = new THREE.Frustum();
   private m4 = new THREE.Matrix4(); private v = new THREE.Vector3(); private sph = new THREE.Sphere();
@@ -608,7 +609,7 @@ export class World {
     for (const [x, z, yaw, hm, tm, sc] of [[-5.6, -13, 0.25, M.blue, M.white, 1], [-5.2, 8.5, -0.15, M.teal, M.yellow, 0.92],
       [6.8, -20, 2.9, M.blue, M.red, 1], [-4.8, 17, 0.1, M.teal, M.white, 0.85], [7.4, 14, -2.8, M.red, M.white, 0.9],
       [-6.1, -21, 0.35, M.teal, M.red, 0.8], [8.2, 30, -3.0, M.blue, M.yellow, 0.95], [-7.0, 27, 0.2, M.blue, M.white, 0.88]] as const) {
-      const boat = makeBoat(hm, tm); boat.position.set(x, 0.02, z); boat.rotation.y = yaw; boat.scale.setScalar(sc); R.add(boat);
+      const boat = makeBoat(hm, tm); boat.position.set(x, 0.02, z); boat.rotation.y = yaw; boat.scale.setScalar(sc); R.add(boat); this.mooredBoats.push({ g: boat, x, z, yaw });
     }
     // surfboard
     this.board = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), lam("board", () => ({ color: "#f2c230" })));
@@ -776,8 +777,22 @@ export class World {
     // ---- hero boat + board + kitchen dynamics ----
     const bt = boatAt(id, t);
     this.heroBoat.visible = id !== 8;
-    this.heroBoat.position.set(bt.x, 0.02 + 0.05 * Math.sin(t * 1.9), bt.z);
-    this.heroBoat.rotation.set(bt.pitch, bt.yaw, bt.roll);
+    // moored boats ride up the bore face instead of the wave slicing through the hull
+    const ride = (z: number) => {
+      if (bw.h <= 0) return { lift: 0, pitch: 0, roll: 0 };
+      const dz = z - bw.z;
+      const k = Math.exp(-(((dz + 1.2) / 3.6) ** 2));
+      return { lift: bw.h * 0.52 * k, pitch: -0.34 * k * Math.sign(dz + 1.2 || 1), roll: 0.22 * k * Math.sin(t * 2.4 + z) };
+    };
+    const scripted = id === 1 || id === 3 || id === 6;
+    const hr = scripted ? { lift: 0, pitch: 0, roll: 0 } : ride(bt.z);
+    this.heroBoat.position.set(bt.x, 0.02 + 0.05 * Math.sin(t * 1.9) + hr.lift, bt.z);
+    this.heroBoat.rotation.set(bt.pitch + hr.pitch, bt.yaw, bt.roll + hr.roll);
+    for (const mb of this.mooredBoats) {
+      const r = ride(mb.z);
+      mb.g.position.set(mb.x, 0.02 + 0.04 * Math.sin(t * 1.7 + mb.z) + r.lift, mb.z);
+      mb.g.rotation.set(r.pitch, mb.yaw, r.roll);
+    }
     const surf = id === 10 || id === 11;
     this.board.visible = surf;
     if (surf) {

@@ -46,10 +46,10 @@ export const bonoAt = (id: number, t: number): { z: number; h: number } => {
 };
 /** the hero fishing boat: flees upstream in the hook, moored empty when the wall flips it in shot 6 */
 export const boatAt = (id: number, t: number): { x: number; z: number; yaw: number; roll: number; pitch: number } => {
-  if (id === 1) return { x: -2.5, z: 17 - 3.1 * t, yaw: Math.PI, roll: 0.06 * Math.sin(t * 3.1), pitch: 0.04 * Math.sin(t * 2.3 + 1) };
+  if (id === 1) return { x: -2.5, z: 12.5 - 3.1 * t, yaw: Math.PI, roll: 0.06 * Math.sin(t * 3.1), pitch: 0.04 * Math.sin(t * 2.3 + 1) };
   if (id === 6) {
-    const u = clamp01((t - 34.55) / 0.9); // wall hits at 34.55, boat rolls over
-    return { x: 1.5, z: 4 - 2.2 * u, yaw: Math.PI + 0.5 * u, roll: u * u * 2.6, pitch: 0.25 * Math.sin(u * Math.PI) };
+    const u = clamp01((t - 33.9) / 0.9); // wave toe reaches the stern ~33.9, boat rolls over as the face arrives
+    return { x: 1.5, z: -1.2 - 2.2 * u, yaw: Math.PI + 0.5 * u, roll: u * u * 2.6, pitch: 0.25 * Math.sin(u * Math.PI) };
   }
   if (id === 3) return { x: 2, z: 8 - 1.4 * (t - 10.47), yaw: Math.PI, roll: 0.08 * Math.sin(t * 2.6), pitch: 0.03 * Math.sin(t * 2) };
   return { x: -6.5, z: -6, yaw: 0.4, roll: 0.03 * Math.sin(t * 1.7), pitch: 0.02 * Math.sin(t * 1.3) };
@@ -140,7 +140,7 @@ const S5a = (f: number) => zoom([-18, 23, -8], [0, 0, 40], 46, pushK(f, 668, 0.0
 const S5b = (f: number) => { const w = bonoAt(5, T(f)); return dolly([-16, 13, w.z - 24], [0, 2.4, w.z + 4], pushK(f, 775, 0.002), { fov: 42, roll: 0.03 }); };
 // shot 6 flip: MS fisherman on dermaga (shock) -> wide as the wall flips the empty boat
 const S6a = (f: number) => dolly([-4.2, 3.6, -9.5], [-9.5, 3.2, -2], pushK(f, 879, 0.0025), { fov: 40 });
-const S6b = (f: number) => dolly([9.5, 4.6, -13], [0.5, 2.2, 5], pushK(f, 985, 0.0018, 0.005, 30), { fov: 44, roll: -0.04 });
+const S6b = (f: number) => dolly([9.5, 5.2, -16], [0.5, 2.2, -1], pushK(f, 985, 0.0018, 0.005, 30), { fov: 44, roll: -0.04 });
 // shot 7 warn: villagers relief -> closer nervous as rumble grows
 const S7a = (f: number) => dolly([-2.5, 4.4, -16], [-10.5, 3.3, -5], pushK(f, 1106, 0.002), { fov: 42 });
 const S7b = (f: number) => dolly([-5.2, 3.5, -11.5], [-10, 3.2, -4], pushK(f, 1235, 0.002, 0.004, 30), { fov: 38, roll: 0.04 });

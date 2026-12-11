@@ -305,7 +305,7 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
       { mode: "stand", expr, blink: lidAt(t, 1), look: 1, wave: t > 34.6 && t < 35.6 ? q(Math.sin(t * 16), 30) : undefined }, {}));
     blob(out, -9.4, D0 + 0.15, -3.4);
     villagers(cam, t, out, (i) => (i % 3 ? "nervous" : "shock"));
-    splashAt(t, 34.55, 1.5, 4, 1.15, out);
+    splashAt(t, 33.9, 1.5, -1.2, 1.15, out);
   }
   if (id === 7) {
     villagers(cam, t, out, (i) => (t < 42.05 - L ? (i % 3 ? "relief" : "smile") : i % 3 ? "nervous" : "shock"));
