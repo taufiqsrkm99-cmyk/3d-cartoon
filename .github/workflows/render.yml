@@ -1,4 +1,4 @@
-name: Render Ombak Bono
+name: Render Kucing Oren
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ on:
           - "1"
           - "1.3333"
   push:
-    branches: [main]
+    branches: [kucing-oren]
     paths:
       - ".render-trigger"
 
@@ -29,7 +29,7 @@ jobs:
           - { chunk: 2, frames: "600-1199" }
           - { chunk: 3, frames: "1200-1799" }
           - { chunk: 4, frames: "1800-2399" }
-          - { chunk: 5, frames: "2400-2621" }
+          - { chunk: 5, frames: "2400-2586" }
     steps:
       - name: Ambil kode proyek
         uses: actions/checkout@v4
@@ -50,7 +50,7 @@ jobs:
           SCALE: ${{ inputs.scale || '1.3333' }}
         run: |
           mkdir -p out
-          npx remotion render src/index.ts OmbakBono "out/chunk_${{ matrix.chunk }}.mp4" \
+          npx remotion render src/index.ts KucingOren "out/chunk_${{ matrix.chunk }}.mp4" \
             --codec h264 --crf 16 --scale "$SCALE" --concurrency=2 --frames=${{ matrix.frames }} \
             --timeout=180000 --log=warn
 
@@ -105,13 +105,13 @@ jobs:
         env:
           SCALE: ${{ inputs.scale || '1.3333' }}
         run: |
-          npx remotion still src/index.ts OmbakCover out/cover.png --scale "$SCALE" --timeout=180000 --log=warn
+          npx remotion still src/index.ts OyenCover out/cover.png --scale "$SCALE" --timeout=180000 --log=warn
           ls -lh out/final.mp4 out/cover.png
 
       - name: Upload hasil render
         uses: actions/upload-artifact@v4
         with:
-          name: ombak-bono-final
+          name: kucing-oren-final
           path: |
             out/final.mp4
             out/cover.png
