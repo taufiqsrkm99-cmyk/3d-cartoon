@@ -1,50 +1,45 @@
-# Ombak Bono — rebuild persis skill cartoon-3d-short-indo (ORIGINAL, versi Indo)
+# 12.12 Kalap Checkout — project-3d
 
-"Kenapa Ombak Sungai Ini Ikut Jadwal Bulan?" — 1080×1920, 30 fps, 2622 frame = 87,4 dtk
-(mengikuti suara ElevenLabs asli `../voice/voice_elevenlabs_asli.mp3`, tempo tidak diubah).
+Preview stills build (2026-12-11 malam), naskah final versi gabungan
+176 kata disetujui user. Full-3D painted diorama + bean-head cards,
+skill `cartoon-3d-short-indo` ORIGINAL versi Indo. Engine pieces copied
+from the skill templates (toon/paint/ink/lensblur/grade/shade/Captions);
+sets/scene/cast written for this story. No postinstall patch, no GitHub
+upload, no final render yet.
 
-## Kesetiaan template
-Disalin **byte-for-byte** dari `~/workspace/custom-skills/cartoon-3d-short-indo/templates/`
-(terverifikasi `cmp` bersih + `VERBATIM.sha256`):
-`src/videos/ombak/{Bridge,Captions,Thumbnail}.tsx`, `{build,cardshade,grade,ink,lensblur,lights,paint,shade,toon}.ts`,
-dan `audio/{dsp,instruments,sfx_gen,sfx,music,mix,timeline}.py`.
-Look engine tidak diubah: outline tinta plum, cat painterly, two-tone light day/golden, ink pass,
-lens DOF, bloom, NEUTRAL tone map, grade, caption Baloo 2 kata-per-kata, thumbnail.
+VO Bram tiba 2026-12-11 21.43 WIB (74,84 dtk): retime selesai,
+words.json dari SRT asli, mix audio final di public/mix.mp3.b64
+(musik ducking ±25 dB di bawah VO). Paket render: MANIFEST-RENDER.md.
 
-Yang diisi untuk cerita (memang dirancang skill): `story.ts` (12 shot mengikuti words.json),
-`world.ts` (dunia 3D Sungai Kampar: muara corong, desa panggung Teluk Meranti, dermaga, warung,
-jemuran, tiang listrik, bakau/nipah/kelapa, dinding air Bono, perahu, dapur analogi corong,
-peselancar, bulan purnama), `cast.ts` (nelayan, warga, ibu+anak, peselancar — bean-head toon.ts),
-`words.json` (179 kata), `audio/cues_bono.py` (cue memakai modul audio template verbatim).
+## Timing
+Real VO timing: 74,84 dtk + tail = 75,8 dtk, 2274 frame @30fps.
+SHOTS anchored to SRT sentence starts: 0 / 5,39 / 17,03 / 28,13 /
+44,21 / 54,41 / 62,45 / 69,63 / 75,8. Audio asli tidak dipercepat.
 
-Catatan jujur:
-- Tidak ada kit GLB Kenney di proyek ini; vegetasi/props dibangun prosedural dari primitif
-  `build.ts` + tekstur `paint.ts` (bukan gambar datar).
-- Shadow map 4096 sesuai template (dipulihkan di putaran peningkatan v2; stills lokal sanggup).
-- Cover memakai `ThumbTitle` dari Thumbnail.tsx verbatim di atas frame peselancar 2180
-  (komposisi `OmbakCover`, Sequence offset) karena `Freeze` pada `BridgeThumb` tidak
-  menerapkan frame di Remotion lokal ini; `OmbakThumb` tetap terdaftar sesuai template.
+## Shots (final script beats)
+1. 0–6,6 Hook: satu charger di atas kasur vs keranjang penuh 12 barang
+   masuk frame, Sinta kaget.
+2. 6,6–18,4 Jam 23.59 siap: santai scroll di kamar, janji lihat-lihat,
+   lalu aplikasi siap perang (cahaya HP menguat).
+3. 18,4–31,6 Dunia aplikasi: HP raksasa, hitung mundur berdetak,
+   stok tersisa 2, harga coret Rp500rb→Rp199rb, bubble grup chat
+   "CEPAT!! / VOUCHER MAU HANGUS! / CHECKOUT SEKARANG".
+4. 31,6–48,6 Keranjang: bar gratis ongkir kurang sedikit, papan
+   BELI 2 GRATIS 1, charger jatuh pertama lalu 11 barang lain makin cepat.
+5. 48,6–60,3 "Tunggu." — freeze sejenak, Sinta mikir di tepi kasur.
+6. 60,3–69,1 Analogi bakso: gerobak BAKSO + papan MAU TUTUP!, antrean
+   ibu-ibu merayap maju, Sinta ikut antre di belakang.
+7. 69,1–77,7 Pagi: 12 paket menumpuk, jam 07.05, Sinta garuk kepala.
+8. 77,7–84,5 Penutup: cahaya HP padam perlahan.
 
-## Audio
-`python3 audio/cues_bono.py` → `../voice/mix-3d.wav` (48 kHz stereo, 87,4 dtk):
-suara gain-only, march Bb 120 bpm duck −3 dB (words.json), musik −26,1 LUFS (~10 LU di bawah
-suara −16,1), SFX −32,1 LUFS (−6 dB relatif), master −15,0 LUFS, TP −1,85 dBTP.
-Cue sheet: `audio/cues_bono.md`.
-
-## Render
-Stills preview (skala 0,5): `remotion still src/index.ts OmbakBono out/stills/<nama>.png --frame=<f> --scale=0.5`
-Final (GitHub Actions, setelah preview disetujui):
-`remotion render src/index.ts OmbakBono out/video.mp4 --codec h264 --crf 16 --scale 1.3333 --concurrency=1`
-lalu mux audio: `ffmpeg -y -nostdin -i out/video.mp4 -i ../voice/mix-3d.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k out/final.mp4`
-Cover final: `remotion still src/index.ts OmbakCover out/cover-3d.png --scale=1.3333`
-
-## Putaran peningkatan v2 (2026-12-10, sebelum render final)
-Perbaikan hanya di `world.ts`/`story.ts`/`cast.ts`; engine verbatim terverifikasi `cmp` bersih.
-Dinding Bono melengkung berundak dengan crest lip melengkung ke hulu, ribbon busa crest+kaki
-menyatu, percikan kaki gelombang, tekstur aliran lebih hidup; perahu lambung loft melengkung
-(haluan naik, stripe, kabin berjendela, motor tempel, jaring, lentera); desa lebih rapat
-(+9 rumah, vegetasi lebih rapat, 8 perahu tertambat, lampu dermaga, props); bank sungai
-bergelombang alami + tree line + patch pasir; dapur ruangan utuh (dinding penuh, rak, panci,
-jam, tirai, bangku, keranjang buah — bidang rumput bank tidak lagi menembus set dapur);
-bulan dengan glitter path di air + lampu dermaga. Stills: `../out/stills-3d-v2/`,
-cover `../cover-3d-v2.png`. Berhenti sebelum render final/upload GitHub untuk persetujuan user.
+## Anti-clipping design
+- Sinta duduk tepi kasur: bidang kartu z=-0,40, muka kasur z=-0,55.
+- Antrean bakso: jalur x/z terpisah, kepala antrean z=-0,55 vs muka
+  gerobak z=-1,22; penjual di samping gerobak; Sinta masuk dari belakang
+  tanpa melintasi kartu lain.
+- Barang keranjang jatuh vertikal murni ke titik di dalam bibir
+  keranjang (CART_SPOTS), dua lapis bertumpu; papan promo di atas
+  belakang, tidak dilintasi barang jatuh.
+- Paket pagi di kanan, Sinta di kiri dengan celah.
+- Bubble chat/voucher/koin melayang di belakang bidang Sinta.
+- QA frames awal/tengah/akhir adegan bergerak di `../out/qa/`.
