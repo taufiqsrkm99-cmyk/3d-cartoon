@@ -1,0 +1,119 @@
+name: Render Kucing Oren
+
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "Skala render (0.5 = preview, 1 = 1080x1920, 1.3333 = 2K final)"
+        required: true
+        default: "1.3333"
+        type: choice
+        options:
+          - "0.5"
+          - "1"
+          - "1.3333"
+  push:
+    branches: [main]
+    paths:
+      - ".render-trigger"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chunk: 1, frames: "0-599" }
+          - { chunk: 2, frames: "600-1199" }
+          - { chunk: 3, frames: "1200-1799" }
+          - { chunk: 4, frames: "1800-2399" }
+          - { chunk: 5, frames: "2400-2586" }
+    steps:
+      - name: Ambil kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Pastikan browser render tersedia
+        run: npx remotion browser ensure
+
+      - name: Render chunk ${{ matrix.chunk }} frame ${{ matrix.frames }}
+        env:
+          SCALE: ${{ inputs.scale || '1.3333' }}
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts KucingOren "out/chunk_${{ matrix.chunk }}.mp4" \
+            --codec h264 --crf 16 --scale "$SCALE" --concurrency=2 --frames=${{ matrix.frames }} \
+            --timeout=180000 --log=warn
+
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: out/chunk_${{ matrix.chunk }}.mp4
+          if-no-files-found: error
+          retention-days: 14
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Ambil kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Pastikan browser render tersedia
+        run: npx remotion browser ensure
+
+      - name: Unduh semua chunk
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: out/chunks
+          merge-multiple: true
+
+      - name: Gabungkan chunk dan mux audio final
+        shell: bash
+        run: |
+          set -e
+          ls -lh out/chunks
+          for i in 1 2 3 4 5; do echo "file 'chunks/chunk_$i.mp4'" >> out/concat.txt; done
+          ffmpeg -y -nostdin -f concat -safe 0 -i out/concat.txt -c copy out/video-silent.mp4
+          base64 -d public/mix.mp3.b64 > /tmp/mix.mp3
+          ffmpeg -y -nostdin -i out/video-silent.mp4 -i /tmp/mix.mp3 \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
+            -movflags +faststart -shortest out/final.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_type,width,height -of default=noprint_wrappers=1 out/final.mp4
+
+      - name: Render cover
+        env:
+          SCALE: ${{ inputs.scale || '1.3333' }}
+        run: |
+          npx remotion still src/index.ts OyenCover out/cover.png --scale "$SCALE" --timeout=180000 --log=warn
+          ls -lh out/final.mp4 out/cover.png
+
+      - name: Upload hasil render
+        uses: actions/upload-artifact@v4
+        with:
+          name: kucing-oren-final
+          path: |
+            out/final.mp4
+            out/cover.png
+          if-no-files-found: error
+          retention-days: 14

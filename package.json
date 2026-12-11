@@ -1,12 +1,12 @@
 {
- "name": "ombak-bono-3d",
+ "name": "kucing-oren-3d",
  "version": "1.0.0",
  "private": true,
- "description": "Kenapa Ombak Sungai Ini Ikut Jadwal Bulan? \u2014 cartoon-3d-short-indo ORIGINAL versi Indo (three.js + Remotion, template verbatim)",
+ "description": "Kenapa Kucing Oren Terkenal Paling Nakal? — cartoon-3d-short-indo ORIGINAL versi Indo (Ngubekin id)",
  "scripts": {
   "start": "remotion studio src/index.ts",
-  "still": "remotion still src/index.ts OmbakBono",
-  "render": "remotion render src/index.ts OmbakBono out/video.mp4 --codec h264 --crf 16 --scale 1.3333 --concurrency=1",
+  "still": "remotion still src/index.ts KucingOren",
+  "render": "remotion render src/index.ts KucingOren out/video.mp4 --codec h264 --crf 16 --scale 1.3333 --concurrency=1",
   "postinstall": "node scripts/patch-remotion-scale.js"
  },
  "dependencies": {
