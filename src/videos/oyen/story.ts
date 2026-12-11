@@ -9,10 +9,21 @@ export const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 export const smooth = (x: number) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 export const easeOut = (u: number) => 1 - (1 - clamp01(u)) ** 4;
 
+// Oyen beside the falling pot (shots 2 & 9): the pot topples away to the
+// left (see potAt) while Oyen hops right, so they never overlap/clip.
+// (Moving Oyen far right instead pushed him out of shot 2's tight frame.)
+const dodgePot = (t: number, t0: number) => {
+  const u = clamp01((t - t0) / 0.5);
+  return {
+    x: -2.6 + 0.08 * Math.sin(t * 0.7) + 0.22 * smooth(u),
+    y: u > 0 && u < 1 ? Math.sin(u * Math.PI) * 0.38 : 0,
+    z: 1.6,
+  };
+};
 export const oyenAt = (id: number, t: number): { x: number; y: number; z: number } => {
   switch (id) {
     case 1: return { x: 1.15, y: 1.02, z: -1.55 };
-    case 2: return { x: -2.45 + 0.3 * Math.sin(t * 0.7), y: 0, z: 1.6 };
+    case 2: return dodgePot(t, 6.55);
     case 3: {
       if (t < 16.4) return { x: -1.4, y: 3.3, z: -3.2 };
       if (t < 19.7) return { x: 2.9, y: 1.22, z: -0.5 };
@@ -23,7 +34,7 @@ export const oyenAt = (id: number, t: number): { x: number; y: number; z: number
     case 6: return { x: -1.9, y: 0, z: 1.55 };
     case 7: { const u = clamp01((t - 47.4) / 6.5); return { x: -7 + 14 * u, y: 0, z: 3.4 - 1.2 * Math.sin(u * Math.PI) }; }
     case 8: return { x: 0.4, y: 0, z: 1.8 };
-    case 9: return { x: -2.45, y: 0, z: 1.6 };
+    case 9: return dodgePot(t, 63.4);
     case 10: return { x: 0.9, y: 0, z: 1.9 };
     case 11: return { x: 0.4, y: 0, z: 1.8 };
     case 12: return { x: 0.2, y: 0, z: 2.0 };
@@ -39,7 +50,8 @@ export const potAt = (id: number, t: number): { x: number; y: number; z: number;
   const t0 = id === 2 ? 6.55 : id === 9 ? 63.4 : 1e9;
   const u = clamp01((t - t0) / 0.45);
   const bounce = u > 0 && u < 1 ? Math.sin(u * Math.PI) * 0.12 : 0;
-  return { x: -3.45 + 0.35 * u, y: bounce, z: 1.7, rot: -1.35 * easeOut(u) };
+  // slide left as it falls: leaves end near x=-3.45, clear of Oyen (~-2.4)
+  return { x: -3.45 - 0.55 * u, y: bounce, z: 1.7, rot: -1.35 * easeOut(u) };
 };
 
 export type Light = "day" | "golden";
