@@ -1,6 +1,6 @@
 // Character billboard cards drawn with the skill's toon Pen/bodyFront, cached by pose key.
 import * as THREE from "three";
-import { Pen, bodyFront, Outfit, Expr, INK } from "./toon";
+import { Pen, bodyFront, Outfit, Expr, INK, headBlob, mix } from "./toon";
 import { NOINK } from "./ink";
 
 export const SINTA: Outfit = {
@@ -29,6 +29,56 @@ export type PoseOpts = {
   phase?: number; look?: number; blink?: number; tilt?: number; headTilt?: number;
   wave?: number; seed?: number; phone?: boolean; basket?: boolean; light?: number;
 };
+
+/**
+ * Geometry for the held phone, matching bodyFront's adult-build proportions
+ * (toon.ts): shoulders, elbows, phone centre and grip points, all rotated by
+ * the same upper-body tilt/sway bodyFront applies, so arms + phone move as
+ * one unit with the torso instead of floating in front of it.
+ */
+function phoneGeo(o: PoseOpts, phaseBucket: number) {
+  const mode = o.mode ?? "stand";
+  const H = headBlob(o.seed ?? 1, 118, 0);
+  const HH = 2 * H.b, u = (2 * H.a) / 100, sole = 975, two = Math.PI * 2;
+  const tall = 3.5 * HH;
+  const bob = mode === "stroll" ? 0.015 * tall * Math.cos(2 * two * phaseBucket) : 0;
+  const torsoBot = mode === "sit" ? sole - 0.2 * HH : sole - 1.4 * HH + bob;
+  const chin = torsoBot - 1.1 * HH, hipY = torsoBot - 0.12 * HH;
+  const Ta = (0.4 * 2 * H.a) / 1.06; // torso half-width (adult tw=0.8)
+  const sway = mode === "stroll" ? 1.0 * Math.sin(two * phaseBucket) : 0;
+  const A = ((o.tilt ?? 0) + sway) * Math.PI / 180;
+  const rot = (x: number, y: number): [number, number] => [
+    300 + (x - 300) * Math.cos(A) - (y - hipY) * Math.sin(A),
+    hipY + (x - 300) * Math.sin(A) + (y - hipY) * Math.cos(A),
+  ];
+  const shY = chin + 0.12 * HH;
+  const phoneC: [number, number] = [300, chin + (mode === "sit" ? 0.58 : 0.62) * HH];
+  const sides = [-1, 1].map((side) => {
+    const shoulder: [number, number] = [300 + side * 0.85 * Ta, shY];
+    // original hanging arm (to be erased) — same formulas as bodyFront
+    let origElbow: [number, number], origHand: [number, number];
+    if (mode === "sit") {
+      origElbow = [300 + side * (1.1 * Ta + 6 * u), shY + 0.4 * HH];
+      origHand = [300 + side * (1.2 * Ta + 10 * u), torsoBot + 0.04 * HH];
+    } else {
+      const sw = mode === "stroll" ? Math.sin(two * phaseBucket) : 0;
+      const fwd = side < 0 ? -sw : sw;
+      const ex = 300 + side * (1.12 * Ta + 4 * u);
+      origElbow = [ex, shY + 0.48 * HH];
+      origHand = [ex + side * 3 * u - side * 6 * u * Math.max(0, fwd) + side * 4 * u * Math.max(0, -fwd),
+        chin + 1.04 * HH - Math.abs(fwd) * 9 * u];
+    }
+    // new bent arm: elbow out at torso side, hand gripping the phone's lower edge
+    const elbow: [number, number] = [300 + side * (1.18 * Ta + 4 * u), shY + 0.44 * HH];
+    const grip: [number, number] = [phoneC[0] + side * 44, phoneC[1] + 40];
+    return {
+      side,
+      shoulder: rot(...shoulder), elbow: rot(...elbow), grip: rot(...grip),
+      origElbow: rot(...origElbow), origHand: rot(...origHand),
+    };
+  });
+  return { HH, u, phoneC: rot(...phoneC), phoneAngle: A - 0.06, sides };
+}
 
 function charTexture(o: PoseOpts): THREE.CanvasTexture {
   const phaseBucket = Math.round(((o.phase ?? 0) % 1) * 12) / 12;
@@ -80,16 +130,55 @@ function charTexture(o: PoseOpts): THREE.CanvasTexture {
       }
     }
     if (o.phone) {
-      const glow = g.createRadialGradient(300, 700, 30, 300, 700, 330);
+      const pc = phoneGeo(o, phaseBucket).phoneC;
+      const glow = g.createRadialGradient(pc[0], pc[1], 30, pc[0], pc[1], 330);
       glow.addColorStop(0, "rgba(255,170,110,0.34)"); glow.addColorStop(1, "rgba(255,170,110,0)");
       g.fillStyle = glow; g.fillRect(0, 340, 600, 660);
     }
     g.restore();
   }
   if (o.phone) {
-    // glowing phone held up in front of the torso, screen toward her face
+    // Phone held in BOTH hands: erase bodyFront's hanging arms, redraw bent
+    // arms shoulder -> elbow -> grip on the phone edges, phone between the
+    // hands, fingers wrapping the edges. Nothing floats.
+    const geo = phoneGeo(o, phaseBucket);
+    const armCol = mix(o.outfit.jacket, INK, 0.5);
+    const skin = o.outfit.skin ?? "#f5c9a0";
+    const curvePts = (a: [number, number], k: [number, number], b: [number, number]) => {
+      const c: [number, number] = [2 * k[0] - (a[0] + b[0]) / 2, 2 * k[1] - (a[1] + b[1]) / 2];
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12, s = 1 - t;
+        pts.push([s * s * a[0] + 2 * s * t * c[0] + t * t * b[0],
+          s * s * a[1] + 2 * s * t * c[1] + t * t * b[1]]);
+      }
+      return pts;
+    };
+    // 1) erase the original hanging arms (start just outside the torso edge
+    //    so the torso outline is not notched; new upper arm covers the join)
     g.save();
-    g.translate(300, 728); g.rotate(-0.06);
+    g.globalCompositeOperation = "destination-out";
+    g.lineCap = "round"; g.lineJoin = "round";
+    for (const s of geo.sides) {
+      const start: [number, number] = [
+        s.shoulder[0] + (s.origElbow[0] - s.shoulder[0]) * 0.45,
+        s.shoulder[1] + (s.origElbow[1] - s.shoulder[1]) * 0.45,
+      ];
+      g.beginPath();
+      curvePts(start, s.origElbow, s.origHand).forEach(([x, y], i) =>
+        i ? g.lineTo(x, y) : g.moveTo(x, y));
+      g.lineWidth = 5.2 * geo.u + 7; g.stroke();
+      g.beginPath(); g.arc(s.origHand[0], s.origHand[1], 5.5 * geo.u + 3, 0, 7); g.fill();
+    }
+    g.restore();
+    // 2) bent arms reaching to the phone
+    for (const s of geo.sides) {
+      p.stroke(curvePts(s.shoulder, s.elbow, s.grip), 5.2 * geo.u + 3, INK);
+      p.stroke(curvePts(s.shoulder, s.elbow, s.grip), 5.2 * geo.u, armCol);
+    }
+    // 3) the phone, centred between the grips, tilted with the torso
+    g.save();
+    g.translate(geo.phoneC[0], geo.phoneC[1]); g.rotate(geo.phoneAngle);
     g.fillStyle = INK; g.beginPath(); g.roundRect(-46, -82, 92, 164, 15); g.fill();
     const grad = g.createLinearGradient(0, -74, 0, 74);
     grad.addColorStop(0, "#ff9a5c"); grad.addColorStop(1, "#e83e6b");
@@ -102,9 +191,27 @@ function charTexture(o: PoseOpts): THREE.CanvasTexture {
     g.beginPath(); g.roundRect(-30, 34, 60, 11, 5); g.fill();
     g.beginPath(); g.roundRect(-30, 54, 40, 11, 5); g.fill();
     g.restore();
-    // fingers wrapping the phone edges
-    p.dot(252, 748, 12, o.outfit.skin ?? "#f5c9a0");
-    p.dot(348, 748, 12, o.outfit.skin ?? "#f5c9a0");
+    // 4) hands gripping: palm over each lower edge, fingers wrapping the
+    //    sides, thumb on the front — drawn over the phone so the grip reads
+    for (const s of geo.sides) {
+      p.dot(s.grip[0], s.grip[1], 14, INK);
+      p.dot(s.grip[0], s.grip[1], 11.5, skin);
+      for (let i = 0; i < 3; i++) {
+        const fy = geo.phoneC[1] + 8 + i * 17;
+        const fx = geo.phoneC[0] + s.side * 45;
+        const [rx, ry] = [fx - geo.phoneC[0], fy - geo.phoneC[1]];
+        const ca = Math.cos(geo.phoneAngle), sa = Math.sin(geo.phoneAngle);
+        const px = geo.phoneC[0] + rx * ca - ry * sa;
+        const py = geo.phoneC[1] + rx * sa + ry * ca;
+        p.dot(px, py, 8.5, INK);
+        p.dot(px, py, 6.5, skin);
+      }
+      const tx = geo.phoneC[0] + s.side * 30, ty = geo.phoneC[1] + 58;
+      const [rx, ry] = [tx - geo.phoneC[0], ty - geo.phoneC[1]];
+      const ca = Math.cos(geo.phoneAngle), sa = Math.sin(geo.phoneAngle);
+      p.dot(geo.phoneC[0] + rx * ca - ry * sa, geo.phoneC[1] + rx * sa + ry * ca, 8, INK);
+      p.dot(geo.phoneC[0] + rx * ca - ry * sa, geo.phoneC[1] + rx * sa + ry * ca, 6, skin);
+    }
   }
   if (o.basket) {
     // market basket at her side
