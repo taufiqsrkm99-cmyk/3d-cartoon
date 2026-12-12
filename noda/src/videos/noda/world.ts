@@ -159,13 +159,19 @@ export class World {
     cyl(1.55,3.15,3.28,0.34,0.07,M.white,24); cyl(1.55,3.15,3.24,0.05,0.05,M.dark,12);
     box(1.53,3.15,3.2,1.57,3.42,3.24,M.dark); box(1.55,3.13,3.2,1.78,3.17,3.24,M.dark);
     cyl(0,4.05,0.7,0.025,0.7,M.dark,8); cone(0,3.62,0.7,0.42,0.34,M.yellow); sph(0,3.44,0.7,0.09,M.white);
-    // main table setinggi pinggang Bima (atas 0,78) + apron depan; kursi kayu di sisi belakang
-    box(-1.55,0.7,-0.35,1.35,0.78,0.95,M.beamHD);
-    box(-1.55,0.5,-0.35,1.35,0.7,-0.26,M.wood);
-    for (const sx of [-1.4,1.2]) for (const sz of [-0.22,0.82]) box(sx-0.06,0,sz-0.06,sx+0.06,0.7,sz+0.06,M.wood);
-    for (const cx of [-2.05]) { box(cx-0.28,0.42,0.35,cx+0.28,0.5,0.9,M.wood);
-      box(cx-0.28,0.5,0.82,cx+0.28,1.12,0.9,M.wood);
-      for (const sx of [-0.22,0.22]) for (const sz of [0.42,0.84]) box(cx+sx-0.04,0,sz-0.04,cx+sx+0.04,0.42,sz+0.04,M.brown); }
+    // counter dapur SOLID sampai lantai (v5): kabinet x-1,38..1,08 z0,26..0,95, top slab
+    // x-1,45..1,15 y0,72..0,80 z0,18..0,98. Badan bawah Bima (z>=1,18 di belakang) tertutup
+    // wajar oleh kabinet; tidak ada lagi kaki terlihat menembus meja terbuka.
+    box(-1.45,0.72,0.18,1.15,0.80,0.98,M.beamHD);                    // top slab kayu
+    box(-1.38,0,0.26,1.08,0.72,0.95,M.teal);                         // badan kabinet solid
+    box(-1.38,0,0.30,1.08,0.09,0.95,M.dark);                         // plinth bawah
+    box(-1.38,0.60,0.24,1.08,0.72,0.27,M.wood);                      // garis laci sisi kamera
+    for (const dx of [-1.22,-0.40,0.42]) {                           // 3 pintu kabinet sisi kamera
+      box(dx,0.14,0.225,dx+0.68,0.56,0.26,M.wallLow);
+      box(dx+0.07,0.21,0.215,dx+0.61,0.49,0.23,M.teal);
+      sph(dx+0.60,0.36,0.20,0.035,M.yellow,1); }
+    box(1.08,0.14,0.34,1.11,0.56,0.88,M.wallLow);                    // panel ujung kanan (jalur jalan)
+    box(-1.41,0.14,0.34,-1.38,0.56,0.88,M.wallLow);                  // panel ujung kiri
     // back counter + shelves with jars
     box(-1.5,0,2.55,1.5,0.86,3.25,M.wood); box(-1.6,0.86,2.5,1.6,0.94,3.3,M.white);
     for (const sy of [1.85,2.35]) { box(-1.45,sy,3.02,1.45,sy+0.07,3.3,M.wood);
@@ -186,7 +192,6 @@ export class World {
       box(cx-0.145,1.74,2.56,cx+0.145,2.88,2.66,cm);
       box(cx-0.24,2.4,2.56,cx-0.145,2.82,2.66,cm); box(cx+0.145,2.4,2.56,cx+0.24,2.82,2.66,cm);
       box(cx-0.07,2.8,2.52,cx+0.07,2.92,2.58,M.white);
-      for (let j=0;j<3;j++) sph(cx,2.55-j*0.28,2.53,0.02,M.dark,0.6);
       if (i===1||i===3) for (let j=0;j<6;j++) // bintik apek hanya di dua baju, halus
         sph(cx+(hh(i*7+j,3)-0.5)*0.18,1.95+hh(i*7+j,4)*0.75,2.54,0.018,lam("spot",()=>({color:"#5a5148"})),0.5);
     }
@@ -197,14 +202,11 @@ export class World {
       box(fx+0.03,fy+0.1,2.55,fx+0.37,fy+0.14,2.58,M.white);
     }
     cyl(-2.8,3.08,2.62,0.022,1.35,M.metal,8);
-    box(2.0,0.75,3.22,3.1,2.95,3.3,M.brown); box(2.12,0.88,3.18,2.98,2.82,3.24,M.glass); // cermin
+    box(1.45,0.75,3.22,2.35,2.95,3.3,M.brown); box(1.57,0.88,3.18,2.23,2.82,3.24,M.glass); // cermin (tidak lagi menimpa pintu)
     for (let sIdx=0;sIdx<3;sIdx++){ box(3.35,0.25+sIdx*0.42,2.6,4.45,0.32+sIdx*0.42,3.25,M.wood);
       for (let i=0;i<3;i++){ const sx=3.55+i*0.36; box(sx,0.32+sIdx*0.42,2.78,sx+0.26,0.44+sIdx*0.42,3.12,[M.red,M.blue,M.dark][i]);
         box(sx,0.44+sIdx*0.42,3.0,sx+0.26,0.56+sIdx*0.42,3.12,[M.red,M.blue,M.dark][i]); } }
-    cyl(-1.28,0.82,0.72,0.3,0.07,M.white,22); cyl(-1.28,0.87,0.72,0.23,0.05,M.cream,22); // piring sarapan di sudut jauh
-    sph(-1.36,0.92,0.68,0.11,M.yellow,0.55); sph(-1.18,0.92,0.8,0.09,M.coral,0.55);       // telur + sosis
-    cyl(1.18,0.92,0.55,0.1,0.26,M.teal,16); // gelas di tepi jauh
-    b.build(R);
+        b.build(R);
     // panel pintu berengsel (engsel di x=2,68)
     this.doorG.position.set(2.68,0,3.27);
     const panel=new THREE.Mesh(boxGeo(V(0,0.06,-0.03),V(0.94,2.98,0.03),0),M.wood); this.doorG.add(panel);
@@ -213,22 +215,23 @@ export class World {
     R.add(this.doorG);
     // ---- baskom (kecil, di bangku kayu; hanya tampil saat rendam/bilas) + kemeja + botol Loxus ----
     this.stool=new THREE.Mesh(boxGeo(V(-0.46,0,-0.44),V(0.5,0.72,0.48),0),M.wood); R.add(this.stool);
-    const basinWall=new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.36,0.34,26,1,true),M.blue); basinWall.position.y=0.17; this.basin.add(basinWall);
-    const basinRim=new THREE.Mesh(new THREE.TorusGeometry(0.46,0.032,10,32),M.teal); basinRim.rotation.x=Math.PI/2; basinRim.position.y=0.34; this.basin.add(basinRim);
-    const basinFloor=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.04,26),M.blue); basinFloor.position.y=0.02; this.basin.add(basinFloor);
-    this.basinWater=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.05,26),M.water); this.basinWater.position.y=0.27; this.basin.add(this.basinWater);
+    const basinWall=new THREE.Mesh(new THREE.CylinderGeometry(0.33,0.26,0.22,26,1,true),lam("basinBlue",()=>({color:"#2f5f9a",side:THREE.DoubleSide}))); basinWall.position.y=0.11; this.basin.add(basinWall);
+    const basinRim=new THREE.Mesh(new THREE.TorusGeometry(0.33,0.028,10,32),M.teal); basinRim.rotation.x=Math.PI/2; basinRim.position.y=0.22; this.basin.add(basinRim);
+    const basinFloor=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.26,0.04,26),M.blue); basinFloor.position.y=0.02; this.basin.add(basinFloor);
+    this.basinWater=new THREE.Mesh(new THREE.CylinderGeometry(0.30,0.30,0.05,26),new THREE.MeshBasicMaterial({color:"#9fdcf0",transparent:true,opacity:0.88})); this.basinWater.position.y=0.17; this.basin.add(this.basinWater);
     const clothMat=lam("kemejaPutih",()=>({color:"#fbf7ec"}));
-    const mound=new THREE.Mesh(new THREE.SphereGeometry(0.3,18,12),clothMat); mound.scale.set(1,0.42,1); mound.position.y=0.29; this.shirt.add(mound);
+    const mound=new THREE.Mesh(new THREE.SphereGeometry(0.3,18,12),clothMat); mound.scale.set(0.74,0.34,0.74); mound.position.y=0.185; this.shirt.add(mound);
     const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.1,0.38,12),clothMat);
-    sleeve.rotation.z=1.25; sleeve.position.set(0.2,0.31,0.08); this.shirt.add(sleeve);
+    sleeve.rotation.z=1.25; sleeve.position.set(0.18,0.22,0.07); this.shirt.add(sleeve);
     // bercak di baskom memudar mengikuti nodaAt dan disembunyikan total di shot hasil/penutup
     this.basinStain=new THREE.Mesh(new THREE.SphereGeometry(0.12,14,10),
       new THREE.MeshBasicMaterial({color:"#c1271b",transparent:true,opacity:0.95}));
-    this.basinStain.scale.set(1,0.3,1); this.basinStain.position.set(-0.07,0.4,0.04); this.shirt.add(this.basinStain);
+    this.basinStain.scale.set(1,0.3,1); this.basinStain.position.set(-0.06,0.27,0.04); this.shirt.add(this.basinStain);
     this.basin.add(this.shirt);
-    this.basin.position.set(0.02,0.78,0.02); // duduk di atas meja, tidak menembus tabletop R.add(this.basin);
+    this.basin.position.set(0.34,0.80,0.68); // duduk di atas counter (top y0,80), di depan Bima
+    R.add(this.basin); // v5: sebelumnya R.add tertelan komentar sehingga baskom tak pernah tampil
     { const g=new THREE.SphereGeometry(0.042,10,8);
-      this.bubbles=new THREE.InstancedMesh(g,lam("busa",()=>({color:"#ffffff",transparent:true,opacity:0.9})),60);
+      this.bubbles=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:"#ffffff",transparent:true,opacity:0.92}),60);
       R.add(this.bubbles); }
     // mangkuk sambal 3D di meja (tampil setelah ditaruh saat kucek), sendok miring di bibirnya
     const bowlWall=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.19,0.2,24,1,true),M.teal); bowlWall.position.y=0.1; this.bowlG.add(bowlWall);
@@ -239,7 +242,8 @@ export class World {
     spoonH.rotation.z=1.05; spoonH.position.set(0.3,0.3,0); this.bowlG.add(spoonH);
     const spoonHead=new THREE.Mesh(new THREE.SphereGeometry(0.075,12,8),M.metal);
     spoonHead.scale.set(1,0.35,0.75); spoonHead.position.set(0.08,0.21,0); this.bowlG.add(spoonHead);
-    this.bowlG.position.set(-0.98,0.78,0.28); R.add(this.bowlG);
+    this.bowlG.position.set(0.52,0.80,0.78); this.bowlG.scale.setScalar(0.72); // sejajar posisi mangkuk di tangan saat ditaruh
+    R.add(this.bowlG);
     // botol Loxus di meja: label datar kontras penuh (LOXUS / FABRIC / CLEANER), menghadap kamera
     const botBody=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.19,0.52,20),lam("botolTeal",()=>({color:"#0e7c86"})));
     botBody.position.y=0.26; this.bottle.add(botBody);
@@ -251,13 +255,13 @@ export class World {
       g.fillStyle="#0e7c86"; g.fillRect(24,24,464,128); g.fillStyle="#ffffff"; g.textAlign="center";
       g.font="800 92px 'Baloo 2', Arial, sans-serif"; g.fillText("LOXUS",256,122);
       g.fillStyle="#ffd84a"; g.fillRect(24,168,464,26);
-      g.fillStyle="#241726"; g.font="800 84px 'Baloo 2', Arial, sans-serif";
+      g.fillStyle="#241726"; g.font="800 72px 'Baloo 2', Arial, sans-serif";
       g.fillText("FABRIC",256,318); g.fillText("CLEANER",256,432);
       g.fillStyle="#0e7c86"; g.font="700 44px Arial"; g.fillText("rendam • bilas",256,540); });
     const label=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.425),
       new THREE.MeshBasicMaterial({map:labelTex}));
     label.position.set(0,0.27,-0.196); label.rotation.y=Math.PI; this.bottle.add(label);
-    this.bottle.position.set(-0.95,0.78,0.12); this.bottle.scale.setScalar(1.32); R.add(this.bottle);
+    this.bottle.position.set(-0.86,0.80,0.40); this.bottle.scale.setScalar(1.0); R.add(this.bottle);
     // jemuran kemeja bersih (shot 5)
     const line=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,3.4,6),M.dark);
     line.rotation.z=Math.PI/2; line.position.set(0.4,2.38,2.2); this.jemur.add(line);
@@ -342,7 +346,8 @@ export class World {
       this.bottle.rotation.y = Math.atan2(-(cam.position.x - this.bottle.position.x), -(cam.position.z - this.bottle.position.z));
     this.bowlG.visible = id === 2 && f >= ACT.kucek[0]; // mangkuk sudah ditaruh di meja saat kucek
     if (this.bowlG.visible) this.bowlG.rotation.z = 0.03 * Math.sin(t * 7) * (1 - seg(f, ACT.kucek[0], ACT.kucek[0] + 40));
-    this.jemur.visible = id === 5;
+    this.jemur.visible = false; // jemuran blob putih mengganggu bilas; kemeja di tangan sudah bercerita
+    this.shirt.visible = id === 4 && f >= 762;
     this.doorG.rotation.y = id === 6 ? -0.55 * seg(f, 1152, 1196) * (1 - seg(f, 1218, 1252)) : 0;
     if (this.basin.visible) {
       this.shirt.position.y = -0.05 + nd.soak * 0.05 + 0.012 * Math.sin(t * 2.2);
@@ -352,12 +357,12 @@ export class World {
       this.basinStain.scale.set(Math.max(0.2, sk), 0.3, Math.max(0.2, sk));
       (this.basinStain.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.7 * sk;
     }
-    this.bubbles.visible = (id === 4 || id === 5) && nd.bubbles > 0.02;
+    this.bubbles.visible = id === 4 && nd.bubbles > 0.02; // bilas tanpa busa bintik
     if (this.bubbles.visible) {
       for (let i = 0; i < 60; i++) {
-        const ang = hh(i, 21) * Math.PI * 2, rr = Math.sqrt(hh(i, 22)) * 0.38;
-        const sc = nd.bubbles * (0.6 + hh(i, 23) * 0.9) * (0.85 + 0.15 * Math.sin(t * 3 + i));
-        this.m4.compose(this.v.set(0.02 + Math.cos(ang) * rr, 1.1 + hh(i, 24) * 0.05, 0.02 + Math.sin(ang) * rr),
+        const ang = hh(i, 21) * Math.PI * 2, rr = Math.sqrt(hh(i, 22)) * 0.26;
+        const sc = nd.bubbles * 0.72 * (0.6 + hh(i, 23) * 0.9) * (0.85 + 0.15 * Math.sin(t * 3 + i));
+        this.m4.compose(this.v.set(0.34 + Math.cos(ang) * rr, 1.0 + hh(i, 24) * 0.05, 0.68 + Math.sin(ang) * rr),
           this.q.identity(), this.v2.set(sc, sc * 0.7, sc));
         this.bubbles.setMatrixAt(i, this.m4);
       }

@@ -70,13 +70,13 @@ const Overlay: React.FC = () => {
       {f >= ha && f < hb && (
         <div style={{ position: "absolute", inset: 0, opacity: fade(f, ha, hb + 4),
           transform: "scale(0.72)", transformOrigin: "50% 0" }}>
-          <ThumbTitle title="NODA DATANG|BAJU BERSIH?!" hot={["BERSIH"]} top />
+          <ThumbTitle title="NODA DATANG PAS|BAJU BERSIH?!" hot={["BERSIH"]} top />
         </div>
       )}
       <Chip text="RENDAM SESUAI PETUNJUK KEMASAN" window={CHIPS.rendam} left={60} top={252} width={960} fontSize={54}
-        arrow={{ x1: 540, y1: 382, x2: 545, y2: 900 }} bg="#7FE3D4" />
+        arrow={{ x1: 660, y1: 382, x2: 712, y2: 895 }} bg="#7FE3D4" />
       <Chip text="TES DULU DI BAGIAN DALAM BAJU" window={CHIPS.tes} left={60} top={252} width={960} fontSize={54}
-        arrow={{ x1: 540, y1: 382, x2: 640, y2: 1060 }} />
+        arrow={{ x1: 540, y1: 382, x2: 640, y2: 960 }} />
     </AbsoluteFill>
   );
 };

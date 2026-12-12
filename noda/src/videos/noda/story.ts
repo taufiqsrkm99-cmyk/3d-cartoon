@@ -96,28 +96,28 @@ const dolly = (pos: V3, look: V3, k: number, rest: Partial<Cam> = {}): Shot =>
 
 // Shot 1 hook: dekat dada/wajah Bima (kemeja bersih kanan-tengah), mangkuk sambal di tangan kiri
 // foreground; judul di atas kepala. Lalu pull-back mengikuti langkah keluar + sepatu + tas.
-const S1a = (f: number) => dolly([-0.4, 1.72, -2.15], [0.32, 1.1, 0.95], pushK(f, 0, 0.0022), { fov: 46 });
-const S1b = (f: number) => dolly([-0.95, 1.52, -3.95], [0.62, 0.98, 0.8], pushK(f, 140, 0.0016, 0.004, 30), { fov: 44, roll: -0.02 });
-const S1c = (f: number) => dolly([0.15, 1.58, -3.55], [1.08, 1.05, 0.7], pushK(f, 222, 0.0018), { fov: 44, roll: 0.02 });
+const S1a = (f: number) => dolly([-0.4, 1.88, -2.2], [0.32, 1.24, 1.0], pushK(f, 0, 0.0022), { fov: 46 });
+const S1b = (f: number) => dolly([-0.95, 1.52, -3.95], [0.85, 1.0, 0.85], pushK(f, 140, 0.0016, 0.004, 30), { fov: 44, roll: -0.02 });
+const S1c = (f: number) => dolly([0.55, 1.58, -3.6], [1.5, 1.05, 0.65], pushK(f, 198, 0.0018), { fov: 44, roll: 0.02 });
 // Shot 2: close sendok->cipratan->dada, lalu geser sisi untuk kucek dua tangan.
-const S2a = (f: number) => dolly([-0.62, 1.6, -2.55], [0.22, 1.14, 0.85], pushK(f, 280, 0.002), { fov: 46 });
+const S2a = (f: number) => dolly([-0.62, 1.78, -2.55], [0.22, 1.22, 0.9], pushK(f, 280, 0.002), { fov: 46 });
 const S2b = (f: number) => dolly([0.95, 1.52, -2.7], [0.35, 1.08, 0.85], pushK(f, 398, 0.0016, 0.004, 26), { fov: 45, roll: 0.025 });
 // Shot 3: lemari kiri terbaca (baju gantung + lipatan), Bima kanan mengendus/fanning.
-const S3a = (f: number) => dolly([-0.7, 1.64, -2.35], [-1.7, 1.32, 2.0], pushK(f, 480, 0.0018), { fov: 48 });
-const S3b = (f: number) => dolly([-1.15, 1.66, -1.85], [-1.85, 1.28, 2.1], pushK(f, 552, 0.0016), { fov: 48, roll: -0.02 });
+const S3a = (f: number) => dolly([-2.15, 1.6, -0.9], [-2.55, 1.0, 1.9], pushK(f, 480, 0.0018), { fov: 47 });
+const S3b = (f: number) => dolly([-2.35, 1.62, -0.55], [-2.6, 1.0, 1.95], pushK(f, 552, 0.0016), { fov: 46, roll: -0.02 });
 // Shot 4: botol hero dekat, lalu top-down miring ke baskom (tuang + rendam terlihat dari atas).
-const S4a = (f: number) => dolly([-0.5, 1.72, -2.8], [0.38, 1.14, 0.95], pushK(f, 620, 0.002), { fov: 46 });
-const S4b = (f: number) => dolly([-0.72, 2.55, -2.75], [0.22, 0.92, 0.45], pushK(f, 695, 0.0016), { fov: 46, roll: -0.02 });
-const S4c = (f: number) => dolly([0.78, 2.35, -2.55], [0.28, 0.95, 0.5], pushK(f, 778, 0.0018, 0.0035, 24), { fov: 45, roll: 0.02 });
+const S4a = (f: number) => dolly([-0.5, 1.88, -2.8], [0.38, 1.24, 0.98], pushK(f, 620, 0.002), { fov: 46 });
+const S4b = (f: number) => dolly([-0.65, 2.5, -2.6], [0.35, 0.95, 0.6], pushK(f, 695, 0.0016), { fov: 46, roll: -0.02 });
+const S4c = (f: number) => dolly([0.95, 2.3, -2.45], [0.4, 0.95, 0.6], pushK(f, 778, 0.0018, 0.0035, 24), { fov: 45, roll: 0.02 });
 // Shot 5: kemeja diangkat dibilas close-up noda memudar, lalu pull-back bangga bersih.
-const S5a = (f: number) => dolly([-0.3, 1.72, -2.0], [0.38, 1.18, 0.95], pushK(f, 810, 0.002), { fov: 46, roll: -0.02 });
-const S5b = (f: number) => dolly([-0.45, 1.66, -2.35], [0.4, 1.12, 0.9], pushK(f, 898, 0.0016), { fov: 45, roll: 0.02 });
+const S5a = (f: number) => dolly([-0.3, 2.15, -2.05], [0.4, 1.02, 0.95], pushK(f, 810, 0.002), { fov: 46, roll: -0.02 });
+const S5b = (f: number) => dolly([-0.45, 1.8, -2.35], [0.4, 1.18, 0.95], pushK(f, 898, 0.0016), { fov: 45, roll: 0.02 });
 // Shot 6 ekor bervariasi: tes hem close -> jalan berangkat (pan kanan) -> pertanyaan ke kamera.
-const S6a = (f: number) => dolly([-0.35, 1.66, -2.1], [0.38, 1.14, 0.92], pushK(f, 955, 0.0018), { fov: 46 });
-const S6b = (f: number) => dolly([0.35, 1.58, -3.9], [1.3, 1.02, 0.7], pushK(f, 1128, 0.0014), { fov: 44 });
-const S6c = (f: number) => dolly([1.62, 1.58, -1.5], [2.24, 1.32, 0.66], pushK(f, 1196, 0.002, 0.0035, 28), { fov: 46, roll: 0.02 });
+const S6a = (f: number) => dolly([-0.35, 1.82, -2.1], [0.38, 1.22, 0.95], pushK(f, 955, 0.0018), { fov: 46 });
+const S6b = (f: number) => dolly([0.55, 1.58, -4.0], [1.65, 1.0, 0.75], pushK(f, 1128, 0.0014), { fov: 44 });
+const S6c = (f: number) => dolly([1.5, 1.6, -2.15], [2.28, 1.24, 0.66], pushK(f, 1196, 0.0016, 0.0028, 28), { fov: 48, roll: 0.02 });
 const CAMS: Record<number, Key[]> = {
-  1: [{ f: 0, s: S1a }, { f: 140, dur: 42, s: S1b }, { f: 222, dur: 34, s: S1c }],
+  1: [{ f: 0, s: S1a }, { f: 140, dur: 42, s: S1b }, { f: 198, dur: 32, s: S1c }],
   2: [{ f: 280, s: S2a }, { f: 398, dur: 34, s: S2b }],
   3: [{ f: 480, s: S3a }, { f: 552, dur: 34, s: S3b }],
   4: [{ f: 620, s: S4a }, { f: 695, dur: 36, s: S4b }, { f: 778, dur: 30, s: S4c }],
@@ -133,7 +133,7 @@ export const kickAt = (t: number) => {
 const F = (x: number, y: number, z: number) => () => [x, y, z] as V3;
 export const DOF: Dof[] = [
   { f: 0, cInf: 9, focus: F(0.35, 1.15, 0.95) }, { f: 280, cInf: 11, focus: F(0.3, 1.12, 0.85) },
-  { f: 480, cInf: 9, focus: F(-1.6, 1.3, 1.8) }, { f: 620, cInf: 11, focus: F(0.35, 1.05, 0.8) },
+  { f: 480, cInf: 7, focus: F(-2.45, 1.3, 1.7) }, { f: 620, cInf: 11, focus: F(0.35, 1.05, 0.8) },
   { f: 810, cInf: 9, focus: F(0.4, 1.1, 0.9) }, { f: 955, cInf: 10, focus: F(0.5, 1.1, 0.85) },
 ];
 
