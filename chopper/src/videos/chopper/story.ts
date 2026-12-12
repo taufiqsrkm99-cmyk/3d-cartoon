@@ -29,16 +29,19 @@ export const SHOTS: ShotDef[] = [
 ];
 export const XFADE: Record<number, number> = { 5: 10 };
 export const FLASH_AT = 270;
-export const CHIPS = { hook: [0, 78] as const, wadah: [640, 780] as const, pencet: [800, 945] as const, tips: [1105, 1235] as const };
+// hook mulai -8 supaya judul sudah opacity penuh di frame 0 (fade Root 8 frame)
+export const CHIPS = { hook: [-8, 78] as const, wadah: [640, 780] as const, pencet: [800, 945] as const, tips: [1105, 1235] as const };
 /** chopper dynamics: bahan jatuh masuk (u per bahan di world), tutup, putaran pisau, tekan tombol */
 export const chopAt = (id: number, f: number) => ({
   show: id >= 3,
-  masuk: id === 3 ? seg(f, 655, 770) : id > 3 ? 1 : 0,
+  // chopper meluncur masuk di atas meja dari kanan (sejajar Raka) pada awal shot 3
+  slide: id === 3 ? seg(f, 562, 642) : id > 3 ? 1 : 0,
+  masuk: id === 3 ? seg(f, 650, 775) : id > 3 ? 1 : 0,
   tutup: id === 4 ? seg(f, 790, 835) : id > 4 ? 1 : 0,
   spin: id === 4 ? seg(f, 845, 880) * (1 - seg(f, 935, 960)) : 0,
   halus: id === 4 ? seg(f, 855, 940) : id > 4 ? 1 : 0,
   press: id === 4 ? seg(f, 838, 855) * (1 - seg(f, 940, 958)) : 0,
-  steam: id === 5 ? seg(f, 960, 1010) : 0,
+  steam: id === 5 ? seg(f, 960, 1010) : id === 6 ? seg(f, 1215, 1250) * (1 - seg(f, 1295, 1310)) : 0,
 });
 
 // ---------------- camera (template grammar) ----------------
@@ -70,24 +73,32 @@ const pushK = (f: number, f0: number, rate: number, punch = 0, n = 35) => {
 const dolly = (pos: V3, look: V3, k: number, rest: Partial<Cam> = {}): Shot =>
   ({ pos: [look[0] + (pos[0] - look[0]) * k, look[1] + (pos[1] - look[1]) * k, look[2] + (pos[2] - look[2]) * k], look, ...rest });
 
-const S1a = (f: number) => dolly([0.90, 2.1, -4.6], [0.7, 1.25, 0.8], pushK(f, 0, 0.002), { fov: 44 });
-const S1b = (f: number) => dolly([-0.20, 1.95, -3.8], [0.8, 1.28, 0.8], pushK(f, 130, 0.0018, 0.004, 30), { fov: 42, roll: -0.03 });
-const S2a = (f: number) => dolly([-1.6, 2.05, -4.9], [0.55, 1.25, 0.9], pushK(f, 270, 0.0018), { fov: 43 });
-const S2b = (f: number) => dolly([-1.0, 1.95, -4.3], [0.6, 1.28, 0.9], pushK(f, 440, 0.0016), { fov: 42, roll: 0.035 });
-const S3a = (f: number) => dolly([0.90, 4.9, -2.9], [0, 0.95, 0.7], pushK(f, 560, 0.0016), { fov: 42 });
-const S3b = (f: number) => dolly([0.40, 4.2, -2.2], [0, 0.98, 0.7], pushK(f, 680, 0.0014), { fov: 41, roll: -0.025 });
-const S4a = (f: number) => dolly([0.60, 2.3, -2.7], [0, 1.28, 0.7], pushK(f, 785, 0.0016), { fov: 42 });
-const S4b = (f: number) => dolly([0.05, 2.05, -2.05], [0, 1.3, 0.7], pushK(f, 860, 0.0012, 0.005, 26), { fov: 41, roll: 0.03 });
-const S5a = (f: number) => dolly([1.00, 2.1, -4.7], [0.3, 1.25, 0.9], pushK(f, 960, 0.0016), { fov: 43, roll: -0.03 });
-const S6a = (f: number) => dolly([0.10, 2.05, -4.1], [0.6, 1.28, 0.8], pushK(f, 1095, 0.0016), { fov: 42 });
-const S6b = (f: number) => dolly([-0.40, 1.95, -3.6], [0.6, 1.3, 0.8], pushK(f, 1260, 0.0014, 0.0035, 30), { fov: 41, roll: 0.03 });
+// Kamera lebar-dekat, selalu DI BAWAH plafon ruangan (pelat plafon y=4,35; lampu gantung y~3,5).
+// v4: S3 lama y=4,9/4,2 di atas plafon -> segmen putih 18,67-19,50 dtk. Sekarang maks y=1,78.
+// Putaran 2: Raka di belakang meja (x=0,48, z=1,45; +x = kiri layar), prop di x~0,10, z~1,0.
+// Sumbu look x~0,0-0,28 supaya kepala Raka (setengah lebar 0,24) utuh di dalam frame 9:16
+// di semua shot; shot berdua (2/5/6b) lebih lebar agar teman (x=-0,62) ikut utuh.
+const S1a = (f: number) => dolly([0.42, 1.62, -1.85], [0.16, 1.12, 0.95], pushK(f, 0, 0.002), { fov: 46 });
+const S1b = (f: number) => dolly([0.3, 1.55, -1.65], [0.18, 1.1, 0.95], pushK(f, 130, 0.0018, 0.004, 30), { fov: 45, roll: -0.03 });
+const S2a = (f: number) => dolly([0.55, 1.7, -2.75], [0.02, 1.02, 1.0], pushK(f, 270, 0.0018), { fov: 47 });
+const S2b = (f: number) => dolly([0.4, 1.6, -2.35], [0.1, 1.03, 1.0], pushK(f, 440, 0.0016), { fov: 46, roll: 0.035 });
+// awal shot 3: dapur utuh dari depan, Raka menyeka air mata, chopper meluncur masuk di samping Raka
+const S3a = (f: number) => dolly([0.62, 1.78, -2.65], [0.08, 1.0, 0.95], pushK(f, 560, 0.0016), { fov: 47 });
+const S3b = (f: number) => dolly([0.45, 1.62, -2.1], [0.12, 1.02, 0.95], pushK(f, 680, 0.0014), { fov: 46, roll: -0.025 });
+const S4a = (f: number) => dolly([0.38, 1.58, -1.8], [0.2, 1.14, 0.95], pushK(f, 785, 0.0016), { fov: 45 });
+const S4b = (f: number) => dolly([0.32, 1.5, -1.45], [0.22, 1.17, 0.95], pushK(f, 860, 0.0012, 0.005, 26), { fov: 44, roll: 0.03 });
+const S5a = (f: number) => dolly([0.5, 1.68, -2.9], [0.0, 1.0, 1.0], pushK(f, 960, 0.0016), { fov: 47, roll: -0.03 });
+// ekor bervariasi mengikuti VO: tips potong kecil -> nasi goreng/teman makan -> pertanyaan ke kamera
+const S6a = (f: number) => dolly([0.42, 1.6, -1.95], [0.14, 1.03, 0.95], pushK(f, 1095, 0.0016), { fov: 46 });
+const S6b = (f: number) => dolly([0.5, 1.68, -2.9], [0.0, 1.0, 1.0], pushK(f, 1210, 0.0014), { fov: 47, roll: -0.025 });
+const S6c = (f: number) => dolly([0.35, 1.55, -1.7], [0.28, 1.08, 1.1], pushK(f, 1304, 0.0014, 0.0035, 30), { fov: 45, roll: 0.02 });
 const CAMS: Record<number, Key[]> = {
   1: [{ f: 0, s: S1a }, { f: 130, dur: 34, s: S1b }],
   2: [{ f: 270, s: S2a }, { f: 440, dur: 32, s: S2b }],
   3: [{ f: 560, s: S3a }, { f: 680, dur: 30, s: S3b }],
   4: [{ f: 785, s: S4a }, { f: 860, dur: 28, s: S4b }],
   5: [{ f: 960, s: S5a }],
-  6: [{ f: 1095, s: S6a }, { f: 1260, dur: 30, s: S6b }],
+  6: [{ f: 1095, s: S6a }, { f: 1210, dur: 30, s: S6b }, { f: 1304, dur: 30, s: S6c }],
 };
 const KICKS: [number, number][] = [[848 / FPS, 0.5]];
 export const kickAt = (t: number) => {
@@ -97,9 +108,9 @@ export const kickAt = (t: number) => {
 };
 const F = (x: number, y: number, z: number) => () => [x, y, z] as V3;
 export const DOF: Dof[] = [
-  { f: 0, cInf: 9, focus: F(-0.3, 1.4, 1.2) }, { f: 270, cInf: 9, focus: F(-0.3, 1.4, 1.2) },
-  { f: 560, cInf: 11, focus: F(0, 1.0, 0.7) }, { f: 785, cInf: 13, focus: F(0, 1.3, 0.7) },
-  { f: 960, cInf: 8, focus: F(0.2, 1.35, 1.1) }, { f: 1095, cInf: 11, focus: F(-0.1, 1.4, 0.9) },
+  { f: 0, cInf: 9, focus: F(0.3, 1.1, 1.2) }, { f: 270, cInf: 9, focus: F(0.3, 1.1, 1.2) },
+  { f: 560, cInf: 11, focus: F(0.15, 1.05, 1.0) }, { f: 785, cInf: 13, focus: F(0.12, 1.1, 1.0) },
+  { f: 960, cInf: 8, focus: F(0.0, 1.1, 1.2) }, { f: 1095, cInf: 11, focus: F(0.15, 1.1, 1.1) },
 ];
 
 export const camAt = (id: number, f: number): Cam => {

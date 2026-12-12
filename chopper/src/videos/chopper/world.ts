@@ -72,9 +72,11 @@ export class World {
   private q = new THREE.Quaternion(); private sph = new THREE.Sphere();
 
   private chop = new THREE.Group(); private lid = new THREE.Group(); private blade = new THREE.Group();
-  private bahan: THREE.Mesh[] = []; private paste: THREE.Mesh; private hand = new THREE.Group();
+  private bahan: THREE.Mesh[] = []; private paste: THREE.Mesh;
   private steam: THREE.Points; private steamMat: THREE.PointsMaterial;
-  private manual = new THREE.Group();
+  private manual = new THREE.Group(); private knife = new THREE.Group(); private manualOnions: THREE.Mesh[] = [];
+  // Putaran 2: TIDAK ada lengan/tangan 3D. Lengan papan teal + tangan terpisah di putaran 1
+  // berasal dari grup hand/holdHand di sini; sekarang lengan kartu cast.ts yang menjangkau prop.
 
   constructor(_kit: Kit) {
     const R = this.root;
@@ -161,12 +163,14 @@ export class World {
     cyl(1.55,3.15,3.28,0.34,0.07,M.white,24); cyl(1.55,3.15,3.24,0.05,0.05,M.dark,12);
     box(1.53,3.15,3.2,1.57,3.42,3.24,M.dark); box(1.55,3.13,3.2,1.78,3.17,3.24,M.dark);
     cyl(0,4.05,0.7,0.025,0.7,M.dark,8); cone(0,3.62,0.7,0.42,0.34,M.yellow); sph(0,3.44,0.7,0.09,M.white);
-    // main table + chairs
-    box(-1.45,0.92,0.05,1.45,1.02,1.35,M.beamHD);
-    for (const sx of [-1.3,1.3]) for (const sz of [0.18,1.22]) box(sx-0.06,0,sz-0.06,sx+0.06,0.92,sz+0.06,M.wood);
-    for (const cx of [-1.95,1.95]) { box(cx-0.28,0.48,0.42,cx+0.28,0.56,0.98,M.teal);
-      box(cx-0.28,0.56,0.9,cx+0.28,1.25,0.98,M.teal);
-      for (const sx of [-0.22,0.22]) for (const sz of [0.48,0.92]) box(cx+sx-0.04,0,sz-0.04,cx+sx+0.04,0.48,sz+0.04,M.wood); }
+    // main table + chairs — permukaan y=0,65 setinggi pinggang kartu Raka (hip dunia ~0,64),
+    // Raka berdiri di belakangnya (z=1,45 > tepi belakang meja 1,35): meja di depan pinggang,
+    // tidak menembus badan; kaki terlihat wajar di bawah pelat meja.
+    box(-1.45,0.56,0.45,1.45,0.65,1.35,M.beamHD);
+    for (const sx of [-1.3,1.3]) for (const sz of [0.58,1.22]) box(sx-0.06,0,sz-0.06,sx+0.06,0.56,sz+0.06,M.wood);
+    for (const cx of [-1.95,1.95]) { box(cx-0.28,0.42,0.62,cx+0.28,0.5,1.18,M.teal);
+      box(cx-0.28,0.5,1.1,cx+0.28,1.15,1.18,M.teal);
+      for (const sx of [-0.22,0.22]) for (const sz of [0.68,1.12]) box(cx+sx-0.04,0,sz-0.04,cx+sx+0.04,0.42,sz+0.04,M.wood); }
     // back counter + shelves with jars
     box(-1.5,0,2.55,1.5,0.9,3.25,M.teal); box(-1.6,0.9,2.5,1.6,0.98,3.3,M.white);
     for (const sy of [1.85,2.35]) { box(-1.45,sy,3.02,1.45,sy+0.07,3.3,M.wood);
@@ -184,23 +188,27 @@ export class World {
     box(2.15,1.12,3.28,2.5,1.18,3.36,M.brown); // gagang wajan
     cyl(-1.05,1.22,2.9,0.3,0.48,M.white,20); cyl(-1.05,1.5,2.9,0.31,0.09,M.red,20); sph(-1.05,1.58,2.9,0.07,M.dark); // rice cooker
     cyl(3.95,0.55,1.15,0.34,1.1,M.blue,18); cyl(3.95,1.28,1.15,0.16,0.36,M.glass,14); // galon
-    for (let i=0;i<5;i++) cyl(-1.15,1.06+i*0.055,0.35,0.3,0.045,M.white,22); // stack piring di meja
-    cyl(-1.15,1.14,0.4,0.26,0.24,M.blue,20); sph(-1.15,1.3,0.4,0.24,M.white,0.45); sph(-0.72,1.1,0.42,0.11,M.cream,0.85); // nasi sisa + telur
+    for (let i=0;i<5;i++) cyl(-0.98,0.69+i*0.055,0.78,0.3,0.045,M.white,22); // stack piring di meja
+    cyl(-0.98,0.77,0.82,0.26,0.24,M.blue,20); sph(-0.98,0.93,0.82,0.24,M.white,0.45); sph(-0.6,0.73,0.85,0.11,M.cream,0.85); // nasi sisa + telur
     box(-4.55,1.5,-0.6,-4.42,2.7,0.9,M.pink); box(-4.55,1.65,-0.45,-4.4,2.55,0.75,M.white); // poster kiri
     b.build(R);
     // ---- manual chopping props (shots 1-2): talenan, bawang, pisau ----
+    // Talenan di depan Raka (pusat x=0,10, z=1,03 di atas meja y=0,65), dalam jangkauan lengan kartu.
     const mb = new Batch();
-    mb.add(boxGeo(V(-0.55,1.02,0.32),V(0.15,1.08,0.95),0), M.beamHD);
+    mb.add(boxGeo(V(-0.25,0.65,0.78),V(0.45,0.71,1.28),0), M.beamHD);
     mb.build(this.manual); R.add(this.manual);
     const onionMat = lam("bawangMerah", () => ({ color: "#b565a7" }));
     const chiliMat = lam("cabai", () => ({ color: "#d92b2b" }));
     const garlicMat = lam("bawangPutih", () => ({ color: "#f2e6d0" }));
     for (let i=0;i<5;i++){ const g=new THREE.SphereGeometry(0.085,14,10); g.scale(1,0.85,1);
-      const m=new THREE.Mesh(g,onionMat); m.position.set(-0.42+i*0.13,1.15,0.55+(i%2)*0.22); m.castShadow=true; this.manual.add(m); }
+      const m=new THREE.Mesh(g,onionMat); m.position.set(-0.12+i*0.11,0.78,0.92+(i%2)*0.2); m.castShadow=true; this.manualOnions.push(m); this.manual.add(m); }
+    // Pisau terbaca sebagai pisau: bilah perak lebar + mata gelap di bawah + gagang cokelat besar,
+    // gagang ke arah Raka (kiri layar, +x dunia), ujung bilah ke bawang (kanan layar, -x dunia).
     const knife=new THREE.Group();
-    const kb=new THREE.Mesh(boxGeo(V(0,0,-0.035),V(0.42,0.09,0.035),0),M.metal); knife.add(kb);
-    const kh=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.04,0.3,10),M.brown); kh.rotation.z=Math.PI/2; kh.position.set(-0.18,0.045,0); knife.add(kh);
-    knife.position.set(-0.05,1.13,0.78); knife.rotation.y=-0.5; knife.scale.setScalar(0.62); this.manual.add(knife);
+    const kb=new THREE.Mesh(boxGeo(V(0,0.02,-0.02),V(0.42,0.11,0.02),0),M.metal); knife.add(kb);
+    const ke=new THREE.Mesh(boxGeo(V(0.01,0,-0.023),V(0.42,0.025,0.023),0),M.dark); knife.add(ke);
+    const kh=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.05,0.34,10),M.brown); kh.rotation.z=Math.PI/2; kh.position.set(-0.19,0.055,0); knife.add(kh);
+    knife.position.set(0.08,0.72,1.06); knife.rotation.y=Math.PI-0.38; knife.scale.setScalar(0.8); this.knife=knife; this.manual.add(knife);
     // ---- chopper LUNALIFE: base, wadah transparan, pisau di dalam, bahan, pasta, tutup motor ----
     const base=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.38,0.16,26),M.brown); base.position.y=0.08; this.chop.add(base);
     const wall=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.33,0.52,26,1,true),M.glass); wall.position.y=0.42; this.chop.add(wall);
@@ -221,12 +229,7 @@ export class World {
     const lidBand=new THREE.Mesh(new THREE.CylinderGeometry(0.385,0.385,0.09,26),M.brown); lidBand.position.y=0.03; this.lid.add(lidBand);
     const btn=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.13,0.07,18),M.red); btn.position.y=0.37; this.lid.add(btn);
     this.chop.add(this.lid);
-    this.chop.position.set(0,1.02,0.68); R.add(this.chop);
-    // tangan Raka menekan tombol: telapak + lengan dari arah kartu Raka
-    const palm=new THREE.Mesh(new THREE.SphereGeometry(0.13,16,12),M.skin); palm.scale.set(1,0.62,1.15); this.hand.add(palm);
-    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.095,0.85,12),lam("lenganRaka",()=>({color:"#2f8a8a"})));
-    arm.position.set(0.22,0.1,0.34); arm.rotation.set(1.05,0,-0.65); arm.scale.set(0.75,0.62,0.75); this.hand.add(arm);
-    R.add(this.hand);
+    this.chop.scale.setScalar(0.55); this.chop.position.set(0.1,0.65,1.0); R.add(this.chop);
     // steam points over wajan
     { const n=90,pos=new Float32Array(n*3);
       for(let i=0;i<n;i++) pos.set([2.15+(hh(i,8)-0.5)*0.5,1.35+hh(i,9)*0.9,2.85+(hh(i,10)-0.5)*0.5],i*3);
@@ -297,32 +300,49 @@ export class World {
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0; right.normalize();
 
     const ch = chopAt(id, f);
-    this.manual.visible = id <= 2;
+    const tips = id === 6 && f < 1210; // ekor tips: potong bahan kecil di talenan lagi
+    // talenan tampil saat memotong (1-2), sumber bahan (3, digeser ke kanan layar agar chopper
+    // punya tempat di depan Raka), tips (6 awal); pisau+bawang manual hanya saat memotong
+    this.manual.visible = id <= 3 || tips;
+    this.manual.position.x = id === 3 ? -0.35 : 0;
+    this.knife.visible = id <= 2 || tips;
+    for (const m of this.manualOnions) m.visible = id <= 2 || tips;
+    // pisau naik-turun ritmis 2,2 Hz di atas talenan (sinkron lengan kartu cast.ts),
+    // mata pisau tak menembus papan (y>=0,72 > permukaan papan 0,71)
+    if (this.knife.visible) {
+      const kb = Math.abs(Math.sin(t * Math.PI * 2.2));
+      this.knife.position.y = 0.72 + kb * 0.08;
+      this.knife.rotation.z = -0.04 + kb * 0.2;
+    }
     this.chop.visible = ch.show;
     if (ch.show) {
-      // bahan jatuh satu-satu dari atas wadah, berhenti di dalam radius wadah (r<=0.2 < dinding 0.33)
+      // meluncur masuk di atas meja dari samping Raka (x=0,72, utuh dalam frame sejak awal
+      // shot 3) ke depan Raka x=0,10, lalu diam di sana semua shot (skala 0,55 tetap)
+      const cx = 0.72 + (0.1 - 0.72) * ch.slide;
+      this.chop.position.x = cx + (ch.spin > 0 ? 0.006 * Math.sin(t * 70) * ch.spin : 0);
+      // bahan: dari talenan (kanan layar) melengkung masuk mulut wadah, mendarat di dalam
+      // (radius target 0,17-0,21 < dinding 0,33; di atas dasar, tak menembus dinding/pisau)
       this.bahan.forEach((m, i) => {
-        const u = clamp01(ch.masuk * 1.25 - i * 0.055);
-        const ang = i * 2.4, rr = 0.1 + (i % 3) * 0.055;
-        const tx = Math.cos(ang) * rr, tz = Math.sin(ang) * rr, ty = 0.3 + (i % 3) * 0.09;
-        const fall = u * u;
-        m.position.set(tx * u + (i % 2 ? 0.55 : -0.55) * (1 - u), ty + (1 - fall) * 1.5, tz * u);
-        m.rotation.set(u * (i % 3), i, u * 0.7);
-        const sc = (1 - ch.halus * 0.92) * (u > 0 ? 1 : 0.001);
-        m.scale.setScalar(Math.max(0.001, sc));
+        const u = clamp01(ch.masuk * 1.3 - i * 0.06);
+        const e = u * u * (3 - 2 * u);
+        const ang = i * 2.4, rr = 0.17 + (i % 3) * 0.02;
+        const tx = Math.cos(ang) * rr, tz = Math.sin(ang) * rr, ty = 0.34 + (i % 3) * 0.07;
+        // titik awal dunia di talenan shot 3 (pusat x=-0,25) -> lokal chopper; memakai cx
+        // berjalan supaya bahan tetap di talenan selama chopper masih meluncur
+        const sx = (-0.42 + (i % 5) * 0.1 - cx) / 0.55, sy = (0.8 - 0.65) / 0.55, sz = (0.92 + Math.floor(i / 5) * 0.2 - 1.0) / 0.55;
+        m.position.set(sx + (tx - sx) * e, sy + (ty - sy) * e + Math.sin(e * Math.PI) * 0.55, sz + (tz - sz) * e);
+        m.rotation.set(e * (i % 3), i, e * 0.7);
+        m.scale.setScalar(Math.max(0.001, 1 - ch.halus * 0.92));
       });
       this.paste.scale.set(1, Math.max(0.02, ch.halus), 1);
       this.paste.visible = ch.halus > 0.03;
-      // tutup: di samping wadah -> duduk di bibir wadah (y 0.68)
+      // tutup: di samping wadah (kanan layar, -x) di atas meja -> duduk di bibir wadah (y lokal 0,68)
       const tu = ch.tutup;
-      this.lid.position.set(0.85 * (1 - tu), 0.02 + tu * 0.66, 0.15 * (1 - tu));
+      this.lid.position.set(-0.85 * (1 - tu), 0.02 + tu * 0.66, 0.1 * (1 - tu));
       this.lid.rotation.z = (1 - tu) * 0.12;
       this.blade.rotation.y = ch.spin > 0 ? t * 55 * ch.spin : (id > 4 ? 2.2 : 0);
-      this.chop.position.x = ch.spin > 0 ? 0.008 * Math.sin(t * 70) * ch.spin : 0;
-      // tangan menempel tombol tutup saat press (tombol dunia: x0, y 1.02+0.68+0.40=2.10, z 0.68)
-      this.hand.visible = ch.press > 0.02;
-      if (this.hand.visible) this.hand.position.set(0, 2.13 - ch.press * 0.035, 0.68);
-    } else this.hand.visible = false;
+      // tombol ditekan lengan kartu cast.ts (tombol dunia: x=0,10, y=0,65+0,55*1,09=1,25, z=1,0)
+    }
     this.steamMat.opacity = 0.5 * ch.steam;
     if (ch.steam > 0) this.steam.position.y = 0.12 * Math.sin(t * 1.6);
     // ---- cast + effects (template posing) ----

@@ -73,11 +73,11 @@ const Overlay: React.FC = () => {
         </div>
       )}
       <Chip text="WADAH 700 ML" window={CHIPS.wadah} left={64} top={300} width={560} fontSize={64}
-        arrow={{ x1: 470, y1: 430, x2: 545, y2: 880 }} />
+        arrow={{ x1: 470, y1: 430, x2: 545, y2: 850 }} />
       <Chip text="PENCET, LANGSUNG HALUS" window={CHIPS.pencet} left={110} top={252} width={860} fontSize={62}
-        arrow={{ x1: 540, y1: 382, x2: 560, y2: 760 }} bg="#7FE3D4" />
+        arrow={{ x1: 540, y1: 382, x2: 555, y2: 790 }} bg="#7FE3D4" />
       <Chip text="BAHAN KERAS? POTONG KECIL DULU" window={CHIPS.tips} left={70} top={252} width={940} fontSize={56}
-        arrow={{ x1: 540, y1: 382, x2: 575, y2: 820 }} />
+        arrow={{ x1: 540, y1: 382, x2: 560, y2: 1120 }} />
     </AbsoluteFill>
   );
 };
@@ -89,8 +89,8 @@ const ChopperShort: React.FC<{ captions?: boolean }> = ({ captions = true }) => 
   </AbsoluteFill>
 );
 
-/** cover: hero frame 1345 (shot 6 grin under the open umbrella) shifted to frame 0 + ThumbTitle.
- *  hot is ["KEBUKA"] without "!": Thumbnail.tsx strips punctuation before matching the hot set. */
+/** cover: frame 900 (shot 4, lengan kartu menekan tombol, bumbu mulai halus) digeser ke frame 0
+ *  + ThumbTitle. Putaran 2: tanpa lengan 3D, Raka dan chopper utuh di bawah judul. */
 const ChopperCover: React.FC = () => (
   <AbsoluteFill>
     <Sequence from={-900}>
