@@ -1,0 +1,29 @@
+{
+ "name": "ombak-bono-3d",
+ "version": "1.0.0",
+ "private": true,
+ "description": "Kenapa Ombak Sungai Ini Ikut Jadwal Bulan? \u2014 cartoon-3d-short-indo ORIGINAL versi Indo (three.js + Remotion, template verbatim)",
+ "scripts": {
+  "start": "remotion studio src/index.ts",
+  "still": "remotion still src/index.ts OmbakBono",
+  "render": "remotion render src/index.ts OmbakBono out/video.mp4 --codec h264 --crf 16 --scale 1.3333 --concurrency=1",
+  "postinstall": "node scripts/patch-remotion-scale.js"
+ },
+ "dependencies": {
+  "@fontsource/baloo-2": "^5.1.0",
+  "@react-three/fiber": "^8.17.10",
+  "@react-three/postprocessing": "^2.16.3",
+  "@remotion/cli": "^4.0.0",
+  "@remotion/three": "^4.0.0",
+  "postprocessing": "^6.36.0",
+  "react": "18.3.1",
+  "react-dom": "18.3.1",
+  "remotion": "^4.0.0",
+  "three": "^0.169.0"
+ },
+ "devDependencies": {
+  "@types/react": "^18.3.0",
+  "@types/three": "^0.169.0",
+  "typescript": "^5.6.0"
+ }
+}
