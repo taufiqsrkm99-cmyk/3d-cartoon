@@ -68,14 +68,15 @@ const Overlay: React.FC = () => {
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       {f >= ha && f < hb && (
-        <div style={{ position: "absolute", inset: 0, opacity: fade(f, ha, hb + 4) }}>
-          <ThumbTitle title="NODA DATANG PAS|BAJU BERSIH?!" hot={["BERSIH"]} top />
+        <div style={{ position: "absolute", inset: 0, opacity: fade(f, ha, hb + 4),
+          transform: "scale(0.72)", transformOrigin: "50% 0" }}>
+          <ThumbTitle title="NODA DATANG|BAJU BERSIH?!" hot={["BERSIH"]} top />
         </div>
       )}
       <Chip text="RENDAM SESUAI PETUNJUK KEMASAN" window={CHIPS.rendam} left={60} top={252} width={960} fontSize={54}
         arrow={{ x1: 540, y1: 382, x2: 545, y2: 900 }} bg="#7FE3D4" />
       <Chip text="TES DULU DI BAGIAN DALAM BAJU" window={CHIPS.tes} left={60} top={252} width={960} fontSize={54}
-        arrow={{ x1: 540, y1: 382, x2: 700, y2: 830 }} />
+        arrow={{ x1: 540, y1: 382, x2: 640, y2: 1060 }} />
     </AbsoluteFill>
   );
 };
@@ -87,14 +88,15 @@ const NodaShort: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
   </AbsoluteFill>
 );
 
-/** cover: hero frame 1345 (shot 6 grin under the open umbrella) shifted to frame 0 + ThumbTitle.
- *  hot is ["KEBUKA"] without "!": Thumbnail.tsx strips punctuation before matching the hot set. */
+/** cover: frame 1242 (pertanyaan close-up: kemeja bersih + botol LOXUS besar terbaca) + judul kecil di atas kepala. */
 const NodaCover: React.FC = () => (
   <AbsoluteFill>
-    <Sequence from={-1080}>
+    <Sequence from={-1242}>
       <BridgeShort captions={false} />
     </Sequence>
-    <ThumbTitle title="KEMEJA BALIK|BERSIH!" hot={["BERSIH"]} top />
+    <div style={{ position: "absolute", inset: 0, transform: "scale(0.7)", transformOrigin: "50% 0" }}>
+      <ThumbTitle title="KEMEJA|BERSIH!" hot={["BERSIH"]} top />
+    </div>
   </AbsoluteFill>
 );
 

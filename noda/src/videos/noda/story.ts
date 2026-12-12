@@ -1,4 +1,7 @@
 // Loxus Fabric Cleaner (Bima) — timing VO Bram asli 40,986 dtk (SRT bubub, watermark dibuang).
+// v4: hook masalah sejak frame 1 (kemeja bersih + mangkuk sambal di tangan), aksi dianimasikan
+// mengikuti VO (ciprat ~11,0 dtk, kucek 12,9-15,9, rendam 24,5-27,3, memudar 27,3-28,5,
+// tes-dulu 33,7-37,3, pertanyaan 37,7-40,7). VO tidak dipercepat/dipangkas; ekor visual bervariasi.
 export const TOTAL = 1255; // 41,8 dtk
 export const FPS = 30;
 export const D0 = 0;
@@ -28,16 +31,41 @@ export const SHOTS: ShotDef[] = [
   { id: 6, a: 955, b: TOTAL, light: "day", crowd: "hero", tau: (t) => t },
 ];
 export const XFADE: Record<number, number> = { 5: 10 };
-export const FLASH_AT = 280;
-export const CHIPS = { hook: [0, 78] as const, rendam: [705, 800] as const, tes: [965, 1095] as const };
-/** stain: 0 bersih, 1 cipratan, 1.6 melebar dikucek, memudar di shot 5 */
+/** flash putih tepat saat cipratan mengenai dada ("nyiprat" 10,98 dtk = f329, kontak ~f340) */
+export const FLASH_AT = 340;
+export const CHIPS = { hook: [0, 84] as const, rendam: [752, 808] as const, tes: [1012, 1122] as const };
+/** beat aksi bersama cast.ts/world.ts (frame @30fps, selaras kata VO) */
+export const ACT = {
+  bowlDown: [140, 205] as const,      // mangkuk ditaruh, Bima melangkah keluar (sepatu terlihat)
+  scoop: [292, 330] as const,         // sendok menyendok sambal
+  splash: [330, 348] as const,        // cipratan meluncur ke dada
+  react: [348, 398] as const,         // kaget, tangan melayang di atas noda
+  kucek: [398, 478] as const,         // dua tangan mengucek, noda melebar
+  bottleHero: [620, 695] as const,    // kemasan Loxus diangkat, label terbaca
+  pourCup: [695, 742] as const,       // takaran dituang botol -> gelas takar
+  pourBasin: [742, 778] as const,     // gelas takar -> baskom
+  soakHands: [778, 810] as const,     // tangan menekan kemeja di baskom bergelembung
+  rinse: [818, 892] as const,         // dibilas, noda memudar bertahap (bukan hilang instan)
+  cleanWear: [898, 955] as const,     // kemeja balik bersih, dipakai lagi
+  testDab: [1012, 1122] as const,     // tes sedikit di bagian dalam baju
+  walkOut: [1128, 1196] as const,     // pakai kemeja bersih, berangkat ke pintu
+  question: [1196, TOTAL] as const,   // pertanyaan ke kamera: ganti baju vs bersihkan
+};
+/** stain: 0 bersih -> 1 cipratan -> 1,6 melebar dikucek -> memudar bertahap saat rendam+bilas -> 0 */
 export const nodaAt = (id: number, f: number) => ({
-  stain: id === 2 ? seg(f, 300, 322) * (1 + 0.6 * seg(f, 395, 455)) : id === 3 ? 1.6 : id === 4 ? 1.2 : 0,
-  soak: id === 4 ? seg(f, 640, 700) : 0,
-  bubbles: id === 4 ? seg(f, 680, 740) : 0,
+  stain:
+    id === 2 ? seg(f, 340, 354) * (1 + 0.6 * seg(f, 405, 470)) :
+    id === 3 ? 1.6 :
+    id === 4 ? 1.35 - 0.75 * seg(f, 738, 808) :
+    id === 5 ? 0.6 * (1 - seg(f, 820, 888)) ** 1.25 : 0,
+  soak: id === 4 ? seg(f, 742, 782) : 0,
+  bubbles: id === 4 ? seg(f, 752, 798) : id === 5 ? 0.35 * (1 - seg(f, 818, 872)) : 0,
 });
 
 // ---------------- camera (template grammar) ----------------
+// Framing v4: aksi kunci (wajah/dada/mangkuk/botol/baskom) di paruh atas frame; caption karaoke
+// (tengah 66%) jatuh di area meja depan/pinggang-kaki, bukan menimpa dada/produk. Kamera lebar
+// dekat (fov 44-47) dan selalu bergerak: push-in pelan + geser antar-beat di tiap shot.
 export type Cam = { pos: V3; look: V3; fov: number; roll: number };
 type Shot = Partial<Cam> & { pos: V3; look: V3 };
 type Key = { f: number; dur?: number; cut?: boolean; s: (f: number) => Shot };
@@ -66,25 +94,37 @@ const pushK = (f: number, f0: number, rate: number, punch = 0, n = 35) => {
 const dolly = (pos: V3, look: V3, k: number, rest: Partial<Cam> = {}): Shot =>
   ({ pos: [look[0] + (pos[0] - look[0]) * k, look[1] + (pos[1] - look[1]) * k, look[2] + (pos[2] - look[2]) * k], look, ...rest });
 
-const S1a = (f: number) => dolly([0.90, 2.1, -4.6], [0.7, 1.25, 0.8], pushK(f, 0, 0.002), { fov: 44 });
-const S1b = (f: number) => dolly([-0.20, 1.95, -3.8], [0.8, 1.28, 0.8], pushK(f, 140, 0.0018, 0.004, 30), { fov: 42, roll: -0.03 });
-const S2a = (f: number) => dolly([-0.40, 1.95, -3.4], [1.2, 1.3, 0.7], pushK(f, 280, 0.0016), { fov: 42 });
-const S2b = (f: number) => dolly([-0.80, 1.85, -2.8], [1.3, 1.32, 0.7], pushK(f, 390, 0.0012, 0.005, 26), { fov: 41, roll: 0.03 });
-const S3a = (f: number) => dolly([-0.2, 2.0, -4.4], [-1.7, 1.45, 1.9], pushK(f, 480, 0.0018), { fov: 43 });
-const S4a = (f: number) => dolly([0.90, 4.4, -3.1], [0.1, 0.8, 0.1], pushK(f, 620, 0.0016), { fov: 42 });
-const S4b = (f: number) => dolly([0.40, 3.8, -2.5], [0.1, 0.85, 0.0], pushK(f, 710, 0.0014), { fov: 41, roll: -0.025 });
-const S5a = (f: number) => dolly([-0.2, 2.05, -4.5], [0.55, 1.3, 0.8], pushK(f, 810, 0.0016), { fov: 43, roll: -0.03 });
-const S6a = (f: number) => dolly([0.10, 2.05, -4.1], [0.6, 1.28, 0.8], pushK(f, 955, 0.0016), { fov: 42 });
-const S6b = (f: number) => dolly([-0.40, 1.95, -3.6], [0.6, 1.3, 0.8], pushK(f, 1110, 0.0014, 0.0035, 30), { fov: 41, roll: 0.03 });
+// Shot 1 hook: dekat dada/wajah Bima (kemeja bersih kanan-tengah), mangkuk sambal di tangan kiri
+// foreground; judul di atas kepala. Lalu pull-back mengikuti langkah keluar + sepatu + tas.
+const S1a = (f: number) => dolly([-0.4, 1.72, -2.15], [0.32, 1.1, 0.95], pushK(f, 0, 0.0022), { fov: 46 });
+const S1b = (f: number) => dolly([-0.95, 1.52, -3.95], [0.62, 0.98, 0.8], pushK(f, 140, 0.0016, 0.004, 30), { fov: 44, roll: -0.02 });
+const S1c = (f: number) => dolly([0.15, 1.58, -3.55], [1.08, 1.05, 0.7], pushK(f, 222, 0.0018), { fov: 44, roll: 0.02 });
+// Shot 2: close sendok->cipratan->dada, lalu geser sisi untuk kucek dua tangan.
+const S2a = (f: number) => dolly([-0.62, 1.6, -2.55], [0.22, 1.14, 0.85], pushK(f, 280, 0.002), { fov: 46 });
+const S2b = (f: number) => dolly([0.95, 1.52, -2.7], [0.35, 1.08, 0.85], pushK(f, 398, 0.0016, 0.004, 26), { fov: 45, roll: 0.025 });
+// Shot 3: lemari kiri terbaca (baju gantung + lipatan), Bima kanan mengendus/fanning.
+const S3a = (f: number) => dolly([-0.7, 1.64, -2.35], [-1.7, 1.32, 2.0], pushK(f, 480, 0.0018), { fov: 48 });
+const S3b = (f: number) => dolly([-1.15, 1.66, -1.85], [-1.85, 1.28, 2.1], pushK(f, 552, 0.0016), { fov: 48, roll: -0.02 });
+// Shot 4: botol hero dekat, lalu top-down miring ke baskom (tuang + rendam terlihat dari atas).
+const S4a = (f: number) => dolly([-0.5, 1.72, -2.8], [0.38, 1.14, 0.95], pushK(f, 620, 0.002), { fov: 46 });
+const S4b = (f: number) => dolly([-0.72, 2.55, -2.75], [0.22, 0.92, 0.45], pushK(f, 695, 0.0016), { fov: 46, roll: -0.02 });
+const S4c = (f: number) => dolly([0.78, 2.35, -2.55], [0.28, 0.95, 0.5], pushK(f, 778, 0.0018, 0.0035, 24), { fov: 45, roll: 0.02 });
+// Shot 5: kemeja diangkat dibilas close-up noda memudar, lalu pull-back bangga bersih.
+const S5a = (f: number) => dolly([-0.3, 1.72, -2.0], [0.38, 1.18, 0.95], pushK(f, 810, 0.002), { fov: 46, roll: -0.02 });
+const S5b = (f: number) => dolly([-0.45, 1.66, -2.35], [0.4, 1.12, 0.9], pushK(f, 898, 0.0016), { fov: 45, roll: 0.02 });
+// Shot 6 ekor bervariasi: tes hem close -> jalan berangkat (pan kanan) -> pertanyaan ke kamera.
+const S6a = (f: number) => dolly([-0.35, 1.66, -2.1], [0.38, 1.14, 0.92], pushK(f, 955, 0.0018), { fov: 46 });
+const S6b = (f: number) => dolly([0.35, 1.58, -3.9], [1.3, 1.02, 0.7], pushK(f, 1128, 0.0014), { fov: 44 });
+const S6c = (f: number) => dolly([1.62, 1.58, -1.5], [2.24, 1.32, 0.66], pushK(f, 1196, 0.002, 0.0035, 28), { fov: 46, roll: 0.02 });
 const CAMS: Record<number, Key[]> = {
-  1: [{ f: 0, s: S1a }, { f: 140, dur: 34, s: S1b }],
-  2: [{ f: 280, s: S2a }, { f: 390, dur: 28, s: S2b }],
-  3: [{ f: 480, s: S3a }],
-  4: [{ f: 620, s: S4a }, { f: 710, dur: 30, s: S4b }],
-  5: [{ f: 810, s: S5a }],
-  6: [{ f: 955, s: S6a }, { f: 1110, dur: 30, s: S6b }],
+  1: [{ f: 0, s: S1a }, { f: 140, dur: 42, s: S1b }, { f: 222, dur: 34, s: S1c }],
+  2: [{ f: 280, s: S2a }, { f: 398, dur: 34, s: S2b }],
+  3: [{ f: 480, s: S3a }, { f: 552, dur: 34, s: S3b }],
+  4: [{ f: 620, s: S4a }, { f: 695, dur: 36, s: S4b }, { f: 778, dur: 30, s: S4c }],
+  5: [{ f: 810, s: S5a }, { f: 898, dur: 36, s: S5b }],
+  6: [{ f: 955, s: S6a }, { f: 1128, dur: 38, s: S6b }, { f: 1196, dur: 34, s: S6c }],
 };
-const KICKS: [number, number][] = [[308 / FPS, 0.55]];
+const KICKS: [number, number][] = [[342 / FPS, 0.55]];
 export const kickAt = (t: number) => {
   let a = 0;
   for (const [t0, g] of KICKS) { const n = Math.floor((t - t0) * FPS + 1e-6); if (n >= 0 && n < 7) a += g * (n % 2 ? -1 : 1) * (1 - n / 7) ** 1.5; }
@@ -92,9 +132,9 @@ export const kickAt = (t: number) => {
 };
 const F = (x: number, y: number, z: number) => () => [x, y, z] as V3;
 export const DOF: Dof[] = [
-  { f: 0, cInf: 9, focus: F(-0.3, 1.4, 1.2) }, { f: 280, cInf: 13, focus: F(-0.2, 1.45, 1.1) },
-  { f: 480, cInf: 9, focus: F(-1.9, 1.5, 1.7) }, { f: 620, cInf: 11, focus: F(0, 0.95, 0.7) },
-  { f: 810, cInf: 8, focus: F(0.2, 1.4, 1.1) }, { f: 955, cInf: 11, focus: F(-0.1, 1.4, 0.9) },
+  { f: 0, cInf: 9, focus: F(0.35, 1.15, 0.95) }, { f: 280, cInf: 11, focus: F(0.3, 1.12, 0.85) },
+  { f: 480, cInf: 9, focus: F(-1.6, 1.3, 1.8) }, { f: 620, cInf: 11, focus: F(0.35, 1.05, 0.8) },
+  { f: 810, cInf: 9, focus: F(0.4, 1.1, 0.9) }, { f: 955, cInf: 10, focus: F(0.5, 1.1, 0.85) },
 ];
 
 export const camAt = (id: number, f: number): Cam => {
@@ -123,3 +163,4 @@ export const focusAt = (id: number, f: number): V3 => {
 };
 export type Fg = { a: number; b: number; kit: string; pos: V3; s?: number; yaw?: number };
 export const FOREGROUND: Fg[] = [];
+export { lerp, seg };

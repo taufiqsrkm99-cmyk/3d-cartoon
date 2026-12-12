@@ -218,38 +218,344 @@ export type Stage = { places: Place[]; fx: FxPlace[] };
 
 // ---------------- Payung Lipat cast ----------------
 
-// ---------------- Noda cast ----------------
-import { nodaAt } from "./story";
+// ---------------- Noda cast (v4: acting overlay) ----------------
+// Bima bean-head card + overlay lengan/tangan/prop dalam design space 600x1000 yang sama,
+// jadi prop selalu dipegang tangan dan tidak pernah clipping menembus badan/meja/baskom.
+// Lengan gantung bawaan bodyFront dihapus sebagian (destination-out pada forearm) lalu
+// digambar ulang sebagai lengan beraksi; pose lengan terangkat yang sama sepanjang video hilang.
+import { nodaAt, ACT, seg, lerp } from "./story";
 const SKIN_ID = ["#c99067", "#b57e56", "#d9a877", "#a06a42"];
 const BIMA: Outfit = { jacket: "#fbf7ec", pants: "#2f3a5a", boots: "#2c2430", hat: "hair", hair: "#1d1410", skin: SKIN_ID[1] };
+const UNDER: Outfit = { ...BIMA, jacket: "#2f8a8a" }; // kaus dalam saat kemeja direndam/dibilas
 const who = (i: number, o: Outfit, k: string): Who => ({ i, o, okey: k });
-/** sambal splat on the white chest, design space 600x1000; k 0..1.6 (melebar saat dikucek) */
+type P2 = [number, number];
+const l2 = (a: P2, b: P2, u: number): P2 => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+const RED = "#c1271b", INKC = "#241726";
+
+/** sambal splat di dada; k 0..1,6 (melebar saat dikucek, memudar+mengecil saat dibilas) */
 const stain = (k: number) => (p: Pen) => {
-  if (k <= 0.02) return;
-  const r = 26 + k * 30;
-  p.ell(300, 560, r, r * 0.78, "#c1271b", 0);
-  p.ell(300 - r * 0.8, 545, r * 0.34, r * 0.3, "#c1271b", 0);
-  p.ell(300 + r * 0.75, 585, r * 0.3, r * 0.26, "#a31f14", 0);
-  p.ell(315, 520, r * 0.22, r * 0.2, "#d92b2b", 0);
-  p.stroke([[292, 585], [288, 640 + k * 26]], 11, "#c1271b");
+  if (k <= 0.03) return;
+  const r = 15 + k * 33, a = Math.min(1, 0.35 + k * 0.65);
+  const c1 = `rgba(193,39,27,${a.toFixed(2)})`, c2 = `rgba(163,31,20,${a.toFixed(2)})`;
+  p.ell(300, 560, r, r * 0.78, c1, 0);
+  p.ell(300 - r * 0.82, 543, r * 0.34, r * 0.3, c1, 0);
+  p.ell(300 + r * 0.78, 588, r * 0.3, r * 0.26, c2, 0);
+  p.ell(316, 518, r * 0.22, r * 0.2, c1, 0);
+  p.stroke([[292, 588], [288, 588 + k * 34]], 11, c1);
 };
+/** hapus forearm gantung bawaan (siku->tangan) supaya lengan overlay terbaca satu lengan */
+const eraseForearms = (p: Pen) => {
+  const g = p.g; g.save(); g.globalCompositeOperation = "destination-out";
+  g.lineCap = "round"; g.lineWidth = 46; g.strokeStyle = "#000";
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(300 + s * 112, 552); g.lineTo(300 + s * 117, 656); g.stroke(); }
+  g.restore();
+};
+/** lengan beraksi: bahu -> siku keluar -> tangan (skin) di titik kontak prop */
+const arm = (p: Pen, side: -1 | 1, hand: P2, sleeve: string) => {
+  p.ol = 4.5;
+  const sh: P2 = [300 + side * 70, 455];
+  const el: P2 = [(sh[0] + hand[0]) / 2 + side * 62, Math.max(sh[1], hand[1]) + 26];
+  p.line([sh, el, hand], sleeve, 27);
+  p.ell(hand[0], hand[1], 21, 17, SKIN_ID[1], 5);
+};
+const fingers = (p: Pen, x: number, y: number, dx = 0) => {
+  for (let i = -1; i <= 1; i++) p.stroke([[x + i * 13, y - 6], [x + i * 15 + dx, y - 24]], 9, SKIN_ID[1]);
+};
+const sparkle = (p: Pen, x: number, y: number, s: number, col = "#ffd84a") => {
+  p.poly([[x, y - s], [x + s * 0.28, y - s * 0.28], [x + s, y], [x + s * 0.28, y + s * 0.28],
+    [x, y + s], [x - s * 0.28, y + s * 0.28], [x - s, y], [x - s * 0.28, y - s * 0.28]], col, 4);
+};
+/** mangkuk sambal merah di tangan; spoonHead = posisi kepala sendok (design space) */
+const bowl = (p: Pen, cx: number, cy: number, r: number, tilt: number, spoonHead?: P2, spoonHand?: P2, drip = 0) => {
+  const g = p.g; g.save(); g.translate(cx, cy); g.rotate(tilt); p.ol = 6;
+  p.ell(0, 8, r, r * 0.74, "#2f8a8a", 6, 0, 180);            // badan mangkuk
+  p.ell(0, r * 0.34, r * 0.82, r * 0.2, "#ffd84a", 0, 15, 165); // garis hias
+  p.ell(0, 0, r, r * 0.32, "#ffffff", 6);                     // bibir mangkuk
+  p.ell(0, -3, r * 0.86, r * 0.26, RED, 0);                   // sambal penuh nyaris tumpah
+  p.ell(-r * 0.34, -r * 0.1, r * 0.3, r * 0.1, "#e0483a", 0);
+  p.ell(r * 0.3, r * 0.02, r * 0.2, r * 0.08, "#8f1d12", 0);
+  for (let i = 0; i < 5; i++) p.dot(-r * 0.55 + i * r * 0.27, -r * 0.08 + (i % 2) * r * 0.1, r * 0.045, "#ffd84a");
+  if (drip > 0.05) { p.ell(r * 0.97, r * 0.16 + drip * 16, 9, 13 + drip * 10, RED, 3); } // tetes di bibir
+  g.restore();
+  if (spoonHead && spoonHand) {
+    p.ol = 4; p.line([spoonHand, spoonHead], "#c9ccd2", 11);
+    p.ell(spoonHead[0], spoonHead[1], 24, 15, "#e8ecf0", 4);
+    p.ell(spoonHead[0], spoonHead[1] - 4, 18, 10, RED, 0);   // sambal di sendok
+  }
+};
+/** cipratan meluncur dari mangkuk/sendok ke dada */
+const splash = (p: Pen, from: P2, to: P2, u: number) => {
+  for (let i = 0; i < 7; i++) {
+    const k = clamp01(u * 1.25 - i * 0.055); if (k <= 0) continue;
+    const x = lerp(from[0], to[0], k) + (i - 3) * 13 * k;
+    const y = lerp(from[1], to[1], k) - Math.sin(k * Math.PI) * 52 + (i % 3 - 1) * 15 * k;
+    p.ell(x, y, 13 - i, 10 - i * 0.7, i % 2 ? RED : "#e0483a", 3);
+  }
+};
+/** kemasan Loxus dengan label kontras penuh terbaca: LOXUS / FABRIC / CLEANER */
+const bottle = (p: Pen, cx: number, cy: number, s: number, tilt: number, cap = true) => {
+  const g = p.g; g.save(); g.translate(cx, cy); g.rotate(tilt); g.scale(s, s);
+  const rr = (x: number, y: number, w: number, h: number, r: number, fill: string, ol = 6) => {
+    g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill();
+    if (ol) { g.lineWidth = ol; g.strokeStyle = INKC; g.stroke(); }
+  };
+  rr(-62, -92, 124, 212, 26, "#0e7c86");                       // badan botol teal
+  rr(-62, -92, 34, 212, 16, "rgba(255,255,255,0.20)", 0);     // highlight
+  rr(-26, -128, 52, 42, 8, "#0e7c86");                         // leher
+  if (cap) rr(-32, -162, 64, 40, 9, "#ffd84a");                // tutup kuning
+  rr(-54, -66, 108, 158, 12, "#ffffff", 5);                    // label putih
+  g.textAlign = "center"; g.fillStyle = "#0e7c86";
+  g.font = "800 37px 'Baloo 2', Arial, sans-serif"; g.fillText("LOXUS", 0, -24);
+  g.fillStyle = "#ffd84a"; g.fillRect(-54, -12, 108, 10);
+  g.fillStyle = INKC; g.font = "800 31px 'Baloo 2', Arial, sans-serif";
+  g.fillText("FABRIC", 0, 34); g.fillText("CLEANER", 0, 72);
+  g.restore();
+};
+/** gelas takar transparan + level cairan */
+const cup = (p: Pen, cx: number, cy: number, tilt: number, fillK: number) => {
+  const g = p.g; g.save(); g.translate(cx, cy); g.rotate(tilt);
+  g.beginPath(); g.moveTo(-46, -52); g.lineTo(46, -52); g.lineTo(36, 54); g.lineTo(-36, 54); g.closePath();
+  g.fillStyle = "rgba(168,216,240,0.55)"; g.fill(); g.lineWidth = 6; g.strokeStyle = INKC; g.stroke();
+  if (fillK > 0.03) { const y = 48 - fillK * 88; g.beginPath();
+    g.moveTo(-40 + fillK * 4, y); g.lineTo(40 - fillK * 4, y); g.lineTo(36, 50); g.lineTo(-36, 50); g.closePath();
+    g.fillStyle = "rgba(20,160,170,0.85)"; g.fill(); }
+  g.strokeStyle = INKC; g.lineWidth = 4;
+  for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(18, -28 + i * 26); g.lineTo(38 - i * 2, -28 + i * 26); g.stroke(); }
+  g.restore();
+};
+/** aliran cairan tuang (botol->gelas, gelas->baskom, gayung->kemeja) */
+const stream = (p: Pen, a: P2, b: P2, w = 13, col = "rgba(20,160,170,0.9)") => {
+  const mid: P2 = [(a[0] + b[0]) / 2 + 6, (a[1] + b[1]) / 2];
+  p.stroke([a, mid, b], w, col); p.stroke([a, mid, b], w * 0.38, "rgba(255,255,255,0.85)");
+  p.ell(b[0], b[1], w * 1.5, w * 0.55, col, 0);
+};
+/** kemeja putih diangkat dua tangan; stainK memudar bertahap, wet = kilap basah + tetes */
+const shirtHeld = (p: Pen, cx: number, cy: number, w: number, stainK: number, wet = true) => {
+  const h = w * 1.18; p.ol = 6;
+  p.poly([[cx - w / 2, cy - h / 2 + 26], [cx - w / 2 - 52, cy - h / 2 + 96], [cx - w / 2 + 6, cy - h / 2 + 128],
+    [cx - w / 2 + 6, cy + h / 2], [cx + w / 2 - 6, cy + h / 2], [cx + w / 2 - 6, cy - h / 2 + 128],
+    [cx + w / 2 + 52, cy - h / 2 + 96], [cx + w / 2, cy - h / 2 + 26], [cx + 42, cy - h / 2], [cx - 42, cy - h / 2]], "#fbf7ec", 6);
+  p.poly([[cx - 42, cy - h / 2], [cx, cy - h / 2 + 44], [cx + 42, cy - h / 2]], "#efe6d2", 5); // kerah
+  for (let i = 0; i < 4; i++) p.dot(cx, cy - h / 2 + 78 + i * 52, 6, "#8a7f86");
+  if (stainK > 0.03) {
+    const r = 10 + stainK * 40, a = Math.min(0.85, 0.22 + stainK * 0.95);
+    p.ell(cx, cy + 6, r, r * 0.78, `rgba(193,39,27,${a.toFixed(2)})`, 0);
+    p.ell(cx - r * 0.8, cy - 12, r * 0.32, r * 0.28, `rgba(193,39,27,${a.toFixed(2)})`, 0);
+    p.ell(cx + r * 0.75, cy + 26, r * 0.28, r * 0.24, `rgba(163,31,20,${a.toFixed(2)})`, 0);
+  }
+  if (wet) for (let i = 0; i < 6; i++)
+    p.ell(cx - w / 2 + 30 + i * (w - 50) / 5, cy + h / 2 + 14 + (i % 3) * 16, 7, 11, "rgba(127,212,232,0.9)", 3);
+};
+const miniShirt = (p: Pen, cx: number, cy: number, s: number, col = "#fbf7ec") => {
+  p.ol = 5; const w = 92 * s, h = 104 * s;
+  p.poly([[cx - w / 2, cy - h / 2 + 14], [cx - w / 2 - 26 * s, cy - h / 2 + 48 * s], [cx - w / 2 + 4, cy - h / 2 + 62 * s],
+    [cx - w / 2 + 4, cy + h / 2], [cx + w / 2 - 4, cy + h / 2], [cx + w / 2 - 4, cy - h / 2 + 62 * s],
+    [cx + w / 2 + 26 * s, cy - h / 2 + 48 * s], [cx + w / 2, cy - h / 2 + 14], [cx + 20 * s, cy - h / 2], [cx - 20 * s, cy - h / 2]], col, 5);
+};
+const bag = (p: Pen) => { // tas selempang berangkat
+  p.ol = 5; p.line([[238, 452], [392, 668]], "#8a5a34", 17);
+  p.poly([[352, 648], [452, 648], [462, 742], [362, 742]], "#2f5f9a", 6);
+  p.poly([[352, 648], [452, 648], [456, 690], [356, 690]], "#ffd84a", 5);
+};
+const smell = (p: Pen, x: number, y: number, t: number) => {
+  for (let i = 0; i < 3; i++) {
+    const pts: P2[] = [];
+    for (let k = 0; k <= 8; k++) pts.push([x + i * 34 + Math.sin(t * 3 + k * 0.9 + i) * 9, y - k * 17]);
+    p.stroke(pts, 8, "rgba(93,154,58,0.75)");
+  }
+};
+
 export const stage = (id: number, t: number, cam: CamInfo): Stage => {
   const out: Stage = { places: [], fx: [] };
   LNAME = SHOTS[id - 1].light;
   findSun(cam, SUN);
   const f = Math.round(t * FPS);
   const nd = nodaAt(id, f);
-  const bima = (fo: FrontOpts, x = 0.95, z = 0.1) => {
-    out.places.push(person(cam, who(4, BIMA, "bima"), x, 0, z, { side: false, mirror: false },
-      { blink: lidAt(t, 4), look: 0, ...fo }, {}, 0.95, stain(nd.stain)));
-    blob(out, x, 0, z, 0.95);
+  const bucket = Math.floor(f / 3); // kunci canvas overlay: aksi berubah tiap 3 frame
+  const bima = (fo: FrontOpts, x: number, z: number, outfit: Outfit, overlay: (p: Pen) => void) => {
+    out.places.push(person(cam, who(4, outfit, `bima${id}|${bucket}|${outfit.jacket}`), x, 0, z,
+      { side: false, mirror: false },
+      { blink: lidAt(t, 4, [340 / FPS, 620 / FPS, 898 / FPS, 1196 / FPS]), look: 0, ...fo }, {}, 1.0,
+      (p) => { stain(outfit === BIMA ? nd.stain : 0)(p); overlay(p); }));
+    blob(out, x, 0, z, 1.0);
   };
-  if (id === 1) bima({ mode: "stand", expr: f < 150 ? "smile" : "grin", wave: 0.3 });
-  if (id === 2) bima({ mode: "stand", expr: f < 320 ? "shock" : "nervous", wave: q(0.5 + 0.2 * Math.sin(t * 10), 30), tilt: 2 });
-  if (id === 3) bima({ mode: "stand", expr: "nervous", look: -1 }, -1.25, 1.15);
-  if (id === 4) bima({ mode: "stand", expr: f < 700 ? "relief" : "smile", wave: 0.5 }, 0.95, 0.1);
-  if (id === 5) bima({ mode: "stand", expr: "grin", wave: q(0.5 + 0.3 * Math.sin(t * 7), 30) }, 0.95, 0.1);
-  if (id === 6) bima({ mode: "stand", expr: f < 1110 ? "grin" : "laugh", wave: q(0.16 * Math.sin(t * 2.1), 30) }, 0.95, 0.1);
+  const W = BIMA.jacket, U = UNDER.jacket;
+
+  if (id === 1) {
+    // hook: bangga kemeja bersih, mangkuk sambal penuh di tangan kiri foreground, sendok mengaduk;
+    // lalu mangkuk turun ke pinggang, melangkah keluar (sepatu mengkilap), tas berangkat.
+    const down = seg(f, ACT.bowlDown[0], ACT.bowlDown[1]);
+    const x = lerp(0.45, 1.48, seg(f, 150, 208)), z = lerp(1.04, 0.62, seg(f, 192, 220));
+    const wob = 0.05 * Math.sin(t * 2.4) + seg(f, 105, 140) * 0.07 * Math.sin(t * 13) + seg(f, 240, 280) * 0.09 * Math.sin(t * 15);
+    const bc = l2([182, 520], [168, 600], down); bc[1] += 4 * Math.sin(t * 2.2);
+    const spoonHand: P2 = f < 150 ? [356 + 16 * Math.cos(t * 3.1), 474 + 11 * Math.sin(t * 3.1)] : [442, 468 + 6 * Math.sin(t * 4)];
+    const spoonHead: P2 = [bc[0] + 58 + 20 * Math.cos(t * 3.1), bc[1] - 18 + 8 * Math.sin(t * 3.1)];
+    bima({ mode: f >= 150 && f < 208 ? "stroll" : "stand", phase: ((f - 150) / 34) % 1,
+      expr: f < 96 ? "smile" : "grin", look: f < 140 ? -1 : 1, tilt: q(-1.5 + down * 1.5, 2) }, x, z, BIMA, (p) => {
+      eraseForearms(p);
+      arm(p, -1, [bc[0] + 6, bc[1] + 52], W);
+      if (f >= 228) bag(p);
+      arm(p, 1, spoonHand, W);
+      bowl(p, bc[0], bc[1], lerp(99, 84, down), wob, f < 150 ? spoonHead : undefined, f < 150 ? spoonHand : undefined,
+        seg(f, 100, 140) * 0.8 + seg(f, 245, 280));
+      fingers(p, bc[0] - 34, bc[1] + 34);
+      if (f >= 150) { sparkle(p, 238, 948, 26); sparkle(p, 368, 940, 20); } // sepatu mengkilap
+      if (f >= 222) sparkle(p, 300, 500, 22, "#ffffff");                     // kemeja bersih berkilau
+    });
+  }
+  if (id === 2) {
+    const scoop = seg(f, ACT.scoop[0], ACT.scoop[1]);
+    const spl = seg(f, ACT.splash[0], ACT.splash[1]);
+    const kucek = f >= ACT.kucek[0];
+    const bc: P2 = kucek ? [168, 620] : l2([186, 530], [170, 605], seg(f, ACT.react[0], ACT.react[1]));
+    const spoonHead: P2 = spl > 0 ? l2([318, 362], [398, 452], spl)
+      : l2([bc[0] + 56, bc[1] - 20], [318, 362], scoop);
+    const spoonHand: P2 = spl > 0 ? l2([388, 420], [448, 428], spl)
+      : l2([360, 476], [388, 420], scoop);
+    bima({ mode: "stand", expr: f < 330 ? "lick" : f < 374 ? "shock" : kucek ? "pained" : "nervous",
+      look: f < 340 ? -1 : 0, tilt: q(f < 340 ? 0 : f < 398 ? -3.5 : 2.5, 2), headTilt: q(kucek ? 5 : 0, 2) },
+      0.35, 1.04, BIMA, (p) => {
+      eraseForearms(p);
+      if (kucek) {
+        // dua tangan mengucek noda berlawanan arah; bercak basah melebar, tetes air beterbangan
+        p.ell(300, 562, 62 + 26 * seg(f, 405, 470), 52 + 20 * seg(f, 405, 470), "rgba(127,212,232,0.35)", 0);
+        const a1 = t * 9, a2 = t * 9 + Math.PI;
+        arm(p, -1, [300 + 36 * Math.cos(a1), 560 + 28 * Math.sin(a1)], W);
+        arm(p, 1, [300 + 36 * Math.cos(a2), 560 + 28 * Math.sin(a2)], W);
+        for (let i = 0; i < 6; i++) p.ell(300 + Math.cos(t * 7 + i * 1.05) * 88, 560 + Math.sin(t * 7 + i * 1.05) * 62, 8, 11, "rgba(127,212,232,0.9)", 3);
+      } else {
+        arm(p, -1, [bc[0] + 6, bc[1] + 50], W);
+        arm(p, 1, f >= ACT.react[0] ? [398, 516 + 8 * Math.sin(t * 6)] : spoonHand, W);
+        bowl(p, bc[0], bc[1], 96, spl > 0 && f < 374 ? -0.16 * Math.sin(Math.min(1, spl) * Math.PI) : 0.04 * Math.sin(t * 2.4),
+          f < ACT.react[0] ? spoonHead : undefined, f < ACT.react[0] ? spoonHand : undefined, 1);
+        fingers(p, bc[0] - 34, bc[1] + 32);
+        if (spl > 0 && f < 362) splash(p, [268, 516], [300, 558], spl);
+        if (f >= ACT.react[0]) fingers(p, 398, 500); // tangan kaget melayang di atas noda
+      }
+    });
+  }
+  if (id === 3) {
+    const pull = seg(f, 552, 592);
+    bima({ mode: "stand", expr: f < 552 ? "pained" : "nervous", look: 1, tilt: q(-2 + pull * 2, 2) },
+      -1.35, 1.35, BIMA, (p) => {
+      eraseForearms(p);
+      smell(p, 452, 540, t); smell(p, 505, 490, t + 2); // bau apek dari sisi lemari
+      if (f < 552) {
+        arm(p, -1, [296, 340], W);                                   // mencubit hidung
+        arm(p, 1, [428, 502 + 24 * Math.sin(t * 8)], W);             // mengipas bau dari lemari
+        fingers(p, 428, 476 + 24 * Math.sin(t * 8));
+      } else {
+        arm(p, -1, [204, 606], W);                                   // tangan di pinggang, menoleh ke lemari
+        arm(p, 1, [458, 408], W);                                    // memegang hanger baju berbintik, terangkat
+        p.stroke([[458, 408], [458, 438]], 8, INKC);
+        p.stroke([[458, 438], [404, 472]], 7, INKC); p.stroke([[458, 438], [512, 472]], 7, INKC);
+        miniShirt(p, 458, 546, 1.3, "#7fb2d9");
+        for (let i = 0; i < 7; i++) p.dot(424 + (i % 3) * 34, 512 + Math.floor(i / 3) * 36, 7, "#3a3a44");
+      }
+    });
+  }
+  if (id === 4) {
+    const hero = f < ACT.pourCup[0], pour1 = f >= ACT.pourCup[0] && f < ACT.pourBasin[0];
+    const pour2 = f >= ACT.pourBasin[0] && f < ACT.soakHands[0];
+    bima({ mode: "stand", expr: hero ? "relief" : "smile", look: hero ? 1 : -1, tilt: q(hero ? -1 : 2, 2) },
+      0.5, 1.04, hero ? BIMA : UNDER, (p) => {
+      eraseForearms(p);
+      if (hero) {
+        const bob = 5 * Math.sin(t * 2.6);
+        arm(p, 1, [392, 506 + bob], W);                              // menggenggam kemasan
+        arm(p, -1, [212, 522], W);                                   // jempol ke produk
+        bottle(p, 452, 438 + bob, 1.0, 0.05 * Math.sin(t * 2.6));
+        fingers(p, 392, 482 + bob);
+        sparkle(p, 540, 300 + bob, 24); sparkle(p, 356, 318 + bob, 17, "#ffffff");
+      } else if (pour1) {
+        const u = seg(f, ACT.pourCup[0], ACT.pourCup[0] + 18);
+        arm(p, 1, [458, 488], U);                                    // tangan menuang botol
+        arm(p, -1, [255, 642], U);                                   // tangan memegang gelas takar
+        bottle(p, 432, 402, 0.92, -0.88 * u, false);
+        if (u > 0.55) stream(p, [326, 332], [302, 556]);
+        cup(p, 300, 606, 0, seg(f, ACT.pourCup[0] + 14, ACT.pourCup[1]));
+        fingers(p, 255, 618);
+      } else if (pour2) {
+        const u = seg(f, ACT.pourBasin[0], ACT.pourBasin[0] + 16);
+        arm(p, -1, [262, 632], U);
+        arm(p, 1, [398, 656 + 8 * Math.sin(t * 5)], U);
+        cup(p, 308, 588, 0.92 * u, 1 - seg(f, ACT.pourBasin[0] + 10, ACT.pourBasin[1]));
+        if (u > 0.5) stream(p, [372, 600], [330, 736], 15);
+        fingers(p, 262, 608);
+      } else {
+        // tangan menekan kemeja di baskom bergelembung (baskom 3D di depan menutup ujung lengan)
+        const bob = 10 * Math.sin(t * 5.2);
+        arm(p, -1, [256, 700 + bob], U);
+        arm(p, 1, [348, 700 - bob], U);
+        for (let i = 0; i < 9; i++)
+          p.ell(232 + i * 17, 716 + Math.sin(t * 6 + i * 1.7) * 9, 13 + (i % 3) * 4, 10 + (i % 3) * 3, "rgba(255,255,255,0.92)", 3);
+      }
+    });
+  }
+  if (id === 5) {
+    const clean = f >= ACT.cleanWear[0];
+    bima({ mode: "stand", expr: clean ? (f < 928 ? "grin" : "laugh") : "relief", look: 0,
+      tilt: q(clean ? -2 : 1.5, 2) }, 0.45, 1.02, clean ? BIMA : UNDER, (p) => {
+      eraseForearms(p);
+      if (!clean) {
+        const shake = f > 868 ? 7 * Math.sin(t * 16) : 0;
+        arm(p, -1, [188, 388], U); arm(p, 1, [412, 388], U);         // dua tangan mengangkat bahu kemeja
+        shirtHeld(p, 300 + shake, 492, 242, nd.stain, true);         // terangkat di atas meja, noda memudar bertahap
+        fingers(p, 188, 364); fingers(p, 412, 364);
+        if (f < 868) {                                               // gayung di tangan kanan, menuang dari samping
+          const g = p.g; g.save(); g.translate(498, 322); g.rotate(0.95);
+          p.ol = 6; p.ell(0, 0, 54, 42, "#2f8a8a", 6, 0, 180); p.ell(0, 0, 54, 18, "#7fd4e8", 5);
+          p.stroke([[40, -6], [92, -30]], 13, INKC); g.restore();
+          p.stroke([[412, 388], [462, 352]], 12, INKC);              // gagang gayung sampai ke tangan kanan
+          stream(p, [458, 368], [368, 468], 15, "rgba(127,212,232,0.95)");
+        }
+        if (nd.stain < 0.22) { sparkle(p, 196, 520, 22); sparkle(p, 412, 560, 18, "#ffffff"); }
+      } else {
+        if (f >= 928) bag(p);
+        arm(p, -1, [212, 634], W);                                   // tangan di pinggang bangga
+        arm(p, 1, [446, 462 + 7 * Math.sin(t * 4.5)], W);            // jempol naik
+        sparkle(p, 300, 512, 24, "#ffffff"); sparkle(p, 402, 430, 17);
+      }
+    });
+  }
+  if (id === 6) {
+    const test = f >= ACT.testDab[0] && f < ACT.walkOut[0];
+    const walk = f >= ACT.walkOut[0] && f < ACT.question[0];
+    const ques = f >= ACT.question[0];
+    const x = walk || ques ? lerp(0.5, 2.28, seg(f, ACT.walkOut[0], ACT.question[0])) : 0.5;
+    const z = walk || ques ? lerp(1.02, 0.66, seg(f, 1160, ACT.question[0])) : 1.02;
+    bima({ mode: walk ? "stroll" : "stand", phase: ((f - ACT.walkOut[0]) / 34) % 1,
+      expr: test ? (f < 1092 ? "nervous" : "relief") : ques && f >= 1232 ? "laugh" : "grin",
+      look: walk ? 1 : 0, tilt: q(ques ? 2 * Math.sin(t * 2.2) : 0, 2) }, x, z, BIMA, (p) => {
+      if (walk) { bag(p); return; }                                  // lengan ayun alami saat jalan
+      eraseForearms(p);
+      if (ques) {
+        const bob = 10 * Math.sin(t * 3.4);
+        bag(p);
+        arm(p, -1, [168, 478 + bob], W); arm(p, 1, [430, 478 - bob], W);
+        miniShirt(p, 168, 372 + bob, 1.28);                          // tim ganti baju (kemeja bersih besar)
+        bottle(p, 452, 366 - bob, 0.92, 0.06 * Math.sin(t * 3.4));   // tim bersihkan nodanya, label LOXUS terbaca
+        fingers(p, 168, 452 + bob); fingers(p, 430, 452 - bob);
+      } else if (test) {
+        // tes sedikit di bagian dalam baju: hem dilipat, cotton bud menotol pelan
+        bottle(p, 134, 592, 0.8, 0);
+        p.ol = 6;
+        p.poly([[222, 612], [378, 612], [392, 724], [208, 724]], "#fbf7ec", 6);       // hem kemeja
+        p.poly([[222, 612], [378, 612], [362, 664], [238, 664]], "#e8dcc4", 5);       // bagian dalam
+        const dab: P2 = [326 + 15 * Math.cos(t * 5.5), 636 + 10 * Math.sin(t * 5.5)];
+        arm(p, -1, [232, 648], W);
+        arm(p, 1, [398, 592], W);
+        p.line([[398, 592], dab], "#ffffff", 9);
+        p.ell(dab[0], dab[1], 13, 10, "#ffffff", 4);
+        p.ell(300, 640, 17, 12, "rgba(20,160,170,0.35)", 0);         // titik tes kecil
+        if (f >= 1092) sparkle(p, 398, 540, 24, "#7fe3d4");          // warna tetap aman
+      } else {
+        arm(p, -1, [206, 614], W); arm(p, 1, [404, 538], W);         // memegang lipatan baju, menunjuk hem
+        miniShirt(p, 192, 656, 1.22);
+        fingers(p, 404, 514);
+      }
+    });
+  }
   return out;
 };
 export { FPS };
