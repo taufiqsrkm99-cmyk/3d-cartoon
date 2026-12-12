@@ -5,7 +5,7 @@
 // strokes in the same 600x1000 design space so they can never detach or clip through the card.
 import * as THREE from "three";
 import {
-  Pen, bodyFront, bodySide, fxBurst, fxStars, fxRing, fxShadow, fxContact,
+  Pen, bodyFront, bodySide, fxStars, fxRing, fxShadow, fxContact,
   Outfit, Expr, FrontOpts, SideOpts,
 } from "./toon";
 import { FPS, SHOTS, smooth, clamp01, sintaAt } from "./story";
@@ -265,8 +265,16 @@ const sintaFront = (wet: number, shopping: boolean, phase = 0) => (p: Pen) => {
   if (shopping) shoppingFront(p, Math.round(7 * Math.sin(Math.PI * 2 * phase)));
 };
 /** side view (running): bag on the far hip, shopping swinging from the near hand (hand pos replicated
- *  from bodySide's swingArm so the handles stay glued to the ink-dot hand). */
+ *  from bodySide's swingArm so the handles stay glued to the ink-dot hand).
+ *  bodySide ignores `dress`, so without help the run read as a big head floating over a small orange
+ *  torso (round-1 scene-2 still). Draw the pink dress over the side card first: it starts at the
+ *  waist under the coral jacket (torso blob x 232..378, y 365..665 in design space) and flares to a
+ *  hem at y ~835, covering the hips so head -> jacket -> dress -> legs is one connected body, the
+ *  same silhouette as the front card. Hem sways a touch against the gait phase. */
 const sintaSide = (wet: number, phase: number, stride: number) => (p: Pen) => {
+  const sway = Math.round(12 * Math.sin(Math.PI * 2 * phase));
+  p.poly([[252, 548], [360, 548], [398 + sway, 832], [214 + sway, 832]], "#ff8fab", 7);
+  p.poly([[222 + sway, 788], [390 + sway, 788], [398 + sway, 832], [214 + sway, 832]], "#f2799c", 5); // hem band
   if (wet > 0) for (const [x, y, rx, ry] of [[292, 600, 44, 70], [330, 760, 48, 62]] as const)
     p.ell(x, y, rx, ry, `rgba(70,40,80,${0.28 * wet})`, 0);
   p.band([[332, 472], [272, 688]], "#8a5a34", 15, 2.2, "round");
@@ -304,9 +312,11 @@ const birds = (t: number, t0: number, out: Stage, cx: number, cz: number) => {
   }
 };
 const extra = (cam: CamInfo, out: Stage, i: number, o: Outfit, k: string, x: number, z: number,
-  expr: Expr, t: number, scale = 1, wave?: number) => {
+  expr: Expr, t: number, scale = 1, wave?: number,
+  life?: { look?: number; headTilt?: number; tilt?: number }) => {
   out.places.push(person(cam, who(i, o, k), x, 0, z, { side: false, mirror: false },
-    { mode: "stand", expr, blink: lidAt(t, i), look: 0, wave }, {}, scale));
+    { mode: "stand", expr, blink: lidAt(t, i), look: life?.look ?? 0, wave,
+      headTilt: life?.headTilt ?? 0, tilt: life?.tilt ?? 0 }, {}, scale));
   blob(out, x, 0, z, scale);
 };
 
@@ -323,76 +333,137 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
   };
 
   if (id === 1) {
-    // hook: nervous glance at the sky, smile on "Ini Sinta", head-shake at the tongkat-ronda umbrella
-    const expr: Expr = f < 93 ? "nervous" : f < 134 ? "smile" : "nervous";
-    sinta({ mode: "stand", expr, blink: lidAt(t, 3, [104 / FPS, 150 / FPS]),
-      look: f < 93 ? 1 : f < 134 ? 0 : -1,
-      wave: f >= 93 && f < 134 ? q(0.5 + 0.3 * Math.sin(t * 9), 30) : undefined,
-      headTilt: f > 210 ? q(5 * Math.sin(t * 3.4), 30) : 0, tilt: f > 210 ? -2 : 0 },
-      sintaFront(0, false));
-    extra(cam, out, 21, WARGA[1], "w1", 5.0, -12.6, "smile", t);
-    extra(cam, out, 22, ANAK_HUJAN, "anak", -5.3, -27.5, "grin", t, 0.74);
+    // hook: first drops falling -> nervous glance at the sky, smile/wave on "Ini Sinta" (f90-110),
+    // then a resigned head-shake at the tongkat-ronda umbrella beside her ("kegedean buat dibawa")
+    const expr: Expr = f < 88 ? "nervous" : f < 150 ? "smile" : f < 255 ? "nervous" : "relief";
+    sinta({ mode: "stand", expr, blink: lidAt(t, 3, [92 / FPS, 154 / FPS, 258 / FPS]),
+      look: f < 88 ? 1 : f < 150 ? 0 : -1,
+      wave: f >= 88 && f < 150 ? q(0.5 + 0.3 * Math.sin(t * 9), 30) : undefined,
+      headTilt: f >= 210 && f < 255 ? q(5 * Math.sin(t * 3.4), 30) : f >= 255 ? 3 : 0,
+      tilt: f >= 210 ? -2 : 0 },
+      sintaFront(0.12, false));
     birds(t, 1.2, out, 6, -26);
   }
   if (id === 2) {
     const running = f >= 404;
-    const wet = smooth((f - 430) / 130);
+    const wet = smooth((f - 415) / 120); // santai -> panik kehujanan: wet patches grow through the run
     if (!running && f >= 362) {
       // frozen under the first drops, staring up: "langit yang tadi cerah langsung tumpah"
-      sinta({ mode: "stand", expr: f < 382 ? "smile" : "shock", blink: lidAt(t, 3, [382 / FPS]),
+      sinta({ mode: "stand", expr: f < 392 ? "smile" : "shock", blink: lidAt(t, 3, [392 / FPS]),
         look: 1, headTilt: -7, tilt: -3 }, sintaFront(wet, true));
     } else {
-      const phase = (13.6 - s.z) / (running ? 1.9 : 1.28);
+      // continuous gait phase across the walk->run change (no leg-swing jump at f404); the run
+      // cycles faster with a bigger stride/stomp so arm + leg swing reads clearly in side view
+      const phase = running ? 0.9 / 1.28 + (12.7 - s.z) / 1.35 : (13.6 - s.z) / 1.28;
       const view = viewOf(cam, s.x, s.z, 0, -1);
       out.places.push(person(cam, who(3, SINTA, "sinta"), s.x, 0, s.z, view, {},
-        { mode: "march", expr: running ? "shock" : "smile", blink: lidAt(t, 3, [404 / FPS]),
-          phase: q(phase, 240), stride: running ? 1.5 : 0.8, stomp: running ? 1.3 : 1 },
-        SINTA_SCALE, sintaSide(wet, q(phase, 240), running ? 1.5 : 0.8)));
+        { mode: "march", expr: running ? (f < 475 ? "shock" : "nervous") : "smile",
+          blink: lidAt(t, 3, [404 / FPS, 478 / FPS]),
+          // stride 1.45 (was 1.9: legs splayed so wide the card read as head + sticks)
+          phase: q(phase, 240), stride: running ? 1.45 : 0.8, stomp: running ? 1.35 : 1 },
+        SINTA_SCALE, sintaSide(wet, q(phase, 240), running ? 1.45 : 0.8)));
+      if (running) {
+        // forward lean into the run (screen-right = south) + a small airborne hop per stride;
+        // the contact blob stays on the ground so the hop reads as running, not floating
+        const pl = out.places[out.places.length - 1];
+        pl.roll = -0.13;
+        pl.y = 0.05 * Math.abs(Math.sin(Math.PI * phase));
+      }
       blob(out, s.x, 0, s.z, SINTA_SCALE);
-      if (running) { // kecipak splash rings at her feet
-        const u = (t * 2.6) % 1;
-        out.fx.push({ key: `ring${q(u, 24)}`, cw: 600, ch: 600, draw: (p) => fxRing(p, q(u, 24)),
-          x: s.x, y: 0.05, z: s.z, w: 1.5, h: 1.5, flat: true });
+      if (running) { // kecipak: splash rings alternating at each footfall + droplet arcs
+        for (let k = 0; k < 3; k++) {
+          const u = (phase + k / 3) % 1;
+          out.fx.push({ key: `ring${q(u, 24)}`, cw: 600, ch: 600, draw: (p) => fxRing(p, q(u, 24)),
+            x: s.x, y: 0.05, z: s.z + (k - 1) * 0.38, w: 1.15, h: 1.15, flat: true });
+        }
+        const du = q((phase * 2) % 1, 24);
+        out.fx.push({ key: `splash${du}`, cw: 360, ch: 180, x: s.x, y: 0.22, z: s.z, w: 1.05, h: 0.52,
+          draw: (p) => {
+            for (let k = 0; k < 9; k++) {
+              const a = (k / 8 - 0.5) * 2.4, r = 60 + 95 * du;
+              p.ell(180 + Math.sin(a) * r, 165 - Math.cos(a) * r * (1 - du * 0.55),
+                11 - 5 * du, 15 - 7 * du, "rgba(205,235,255,0.9)", 3);
+            }
+          } });
       }
     }
-    extra(cam, out, 23, IBU_WARUNG, "ibu", -6.92, 16.1, f < 393 ? "smile" : "nervous", t);
-    extra(cam, out, 24, BAPAK, "bapak", -5.8, 1.9, f < 404 ? "neutral" : "relief", t);
+    // ibu warung reacts to the downpour; the blue-shirt bapak at the toko shifts and waves her in
+    extra(cam, out, 23, IBU_WARUNG, "ibu", -6.92, 16.1, f < 400 ? "smile" : "nervous", t, 1,
+      f >= 400 ? q(0.35 + 0.25 * Math.sin(t * 7), 30) : undefined,
+      { look: f >= 400 ? 1 : 0, headTilt: f >= 400 ? q(4 * Math.sin(t * 2.2), 30) : 0 });
+    extra(cam, out, 24, BAPAK, "bapak", -5.8 + 0.07 * Math.sin(t * 1.6), 1.9 + 0.1 * Math.sin(t * 1.1 + 2),
+      f < 404 ? "neutral" : "relief", t, 1,
+      f >= 470 ? q(0.4 + 0.3 * Math.sin(t * 8), 30) : undefined,
+      { look: 1, headTilt: q(3.5 * Math.sin(t * 1.9), 30) });
   }
   if (id === 3) {
-    // produk: capsule already travelling bag -> raised hand at the cut; relief, then grin on the click
-    const expr: Expr = f < 572 ? "relief" : f < 736 ? "smile" : "grin";
-    sinta({ mode: "stand", expr, blink: lidAt(t, 3, [640 / FPS, 824 / FPS]), look: f < 625 ? 1 : 0,
-      wave: 0, tilt: f < 625 ? 2.5 : 0, headTilt: f < 625 ? 4 : 0 }, sintaFront(0.85, true));
-    extra(cam, out, 24, BAPAK, "bapak", -5.8, 1.9, "relief", t); // between the two bangku, clear of the counter
-    const u = (f - 824) / 16; // click burst at the raised hand
-    if (u >= 0 && u < 1) out.fx.push({ key: `burst${q(u, 30)}`, cw: 500, ch: 500,
-      draw: (p) => fxBurst(p, q(u, 30)), x: s.x + cam.right.x * 0.34, y: 1.5, z: s.z + cam.right.z * 0.34, w: 1.15, h: 1.15 });
+    // produk: relief on reaching the emperan, capsule out of the bag (f605-662), held segenggaman,
+    // grin as the click pops it open (f773, just before the word "klik" f776)
+    const expr: Expr = f < 600 ? "relief" : f < 773 ? "smile" : "grin";
+    sinta({ mode: "stand", expr, blink: lidAt(t, 3, [605 / FPS, 775 / FPS]),
+      look: f < 662 ? 1 : 0, // eyes on the bag/capsule while it travels, then to camera
+      wave: 0, tilt: f < 662 ? 2.5 : 0, headTilt: f < 662 ? 4 : f >= 773 ? -3 : 0 },
+      sintaFront(0.85, true));
+    // tokoh biru di toko: never fully static — weight shift, head tilt, small wave at the click
+    extra(cam, out, 24, BAPAK, "bapak", -5.8 + 0.07 * Math.sin(t * 1.6), 1.9 + 0.1 * Math.sin(t * 1.1 + 2),
+      f < 773 ? "relief" : "grin", t, 1,
+      q(0.3 + 0.28 * Math.sin(t * 6.5), 30),
+      { look: -1, headTilt: q(4 * Math.sin(t * 1.9), 30), tilt: q(1.6 * Math.sin(t * 1.3), 30) });
+    // NO click burst fx: the fxBurst star centred on the shaft read as broken umbrella ribs
+    // stabbing both faces in the round-1 scene-3/5 stills. The click pop is carried by the
+    // camera kick (story KICKS), the chip and the canopy overshoot instead.
   }
   if (id === 4) {
     const phase = s.z / 1.35;
-    sinta({ mode: "stroll", phase: q(phase, 240), expr: f < 817 ? "relief" : "grin",
-      blink: lidAt(t, 3, [817 / FPS]), look: 0, wave: 0 }, sintaFront(0.55, true, q(phase, 240)));
-    extra(cam, out, 22, ANAK_HUJAN, "anak", 4.6, 11.3, "grin", t, 0.74, q(Math.sin(t * 8), 30));
-    extra(cam, out, 24, BAPAK, "bapak", -5.5, 8.6, "smile", t);
+    // lega/kering: relief as she steps out under the canopy, grin once the shopping is clearly dry;
+    // wet patches fade through the shot
+    sinta({ mode: "stroll", phase: q(phase, 240), expr: f < 822 ? "relief" : "grin",
+      blink: lidAt(t, 3, [824 / FPS]), look: 0, wave: 0 },
+      sintaFront(0.6 - 0.25 * clamp01((f - 788) / 80), true, q(phase, 240)));
+    extra(cam, out, 22, ANAK_HUJAN, "anak", -4.95, 10.2, "grin", t, 0.74, q(Math.sin(t * 8), 30),
+      { headTilt: q(5 * Math.sin(t * 2.6), 30) });
+    extra(cam, out, 24, BAPAK, "bapak", -5.35 + 0.06 * Math.sin(t * 1.5), 7.4, "smile", t, 1,
+      q(0.35 + 0.3 * Math.sin(t * 7), 30), { headTilt: q(3.5 * Math.sin(t * 1.9), 30) });
   }
   if (id === 5) {
     const phase = s.z / 1.35;
-    const expr: Expr = f < 925 ? "relief" : f < 983 ? "smile" : f < 1036 ? "smile" : "grin";
-    sinta({ mode: "stroll", phase: q(phase, 240), expr, blink: lidAt(t, 3, [1036 / FPS, 1160 / FPS]),
-      look: f >= 925 && f < 966 ? 1 : 0, wave: 0 }, sintaFront(0.3, true, q(phase, 240)));
-    extra(cam, out, 26, WARGA[1], "w1", 4.6, 21.5, "smile", t);
-    extra(cam, out, 22, ANAK_HUJAN, "anak", -4.9, 27.5, "grin", t, 0.74, q(Math.sin(t * 7 + 2), 30));
+    // relief (reda) -> smile folding -> grin "tas tetap ringan" -> nervous in the heat -> grin teduh
+    const expr: Expr = f < 938 ? "relief" : f < 1025 ? "smile" : f < 1038 ? "grin"
+      : f < 1062 ? "nervous" : "grin";
+    sinta({ mode: "stroll", phase: q(phase, 240), expr,
+      blink: lidAt(t, 3, [940 / FPS, 1027 / FPS, 1064 / FPS]),
+      look: f >= 985 && f < 1025 ? 1 : f >= 1038 && f < 1062 ? 1 : 0, // bag, then up at the sun
+      wave: 0, headTilt: f >= 1038 && f < 1062 ? -5 : 0 },
+      sintaFront(0.3 - 0.18 * clamp01((f - 868) / 266), true, q(phase, 240)));
+    extra(cam, out, 26, WARGA[1], "w1", 4.6, 21.5, "smile", t, 1,
+      q(0.3 + 0.25 * Math.sin(t * 6), 30), { headTilt: q(4 * Math.sin(t * 2.1), 30) });
+    extra(cam, out, 22, ANAK_HUJAN, "anak", -4.9, 27.5, "grin", t, 0.74, q(Math.sin(t * 7 + 2), 30),
+      { headTilt: q(5 * Math.sin(t * 2.4), 30) });
+    // shade re-click: no burst fx (see shot 3 note — it read as broken ribs through the face)
     birds(t, 34.5, out, -7, 30);
   }
   if (id === 6) {
-    sinta({ mode: "stand", expr: f < 1255 ? "grin" : "laugh", blink: lidAt(t, 3, [1255 / FPS]),
-      look: 0, wave: q(0.16 * Math.sin(t * 2.1), 30), headTilt: f >= 1255 ? q(4 * Math.sin(t * 2.6), 30) : 0 },
-      sintaFront(0.12, true));
-    extra(cam, out, 21, WARGA[0], "w0", -4.9, 29.2, "laugh", t, 0.94, q(Math.sin(t * 8 + 1), 30));
-    extra(cam, out, 26, WARGA[1], "w1", 4.7, 30.8, "grin", t, 0.94, q(Math.sin(t * 8 + 3), 30));
-    const u = (f - 1405) / 22; // sparkle as the tim question lands
-    if (u >= 0 && u < 1) out.fx.push({ key: `stars${q(u, 30)}`, cw: 600, ch: 600,
-      draw: (p) => fxStars(p, q(u, 30)), x: s.x - cam.right.x * 0.55, y: 1.85, z: s.z - cam.right.z * 0.55, w: 1.3, h: 1.3 });
+    // tail varied per VO beat: stroll home (side tracking) -> stop, fold + capsule into the bag ->
+    // capsule out + re-click grip close-up -> frontal question to camera. wave stays 0 throughout
+    // so the raised hand never leaves the umbrella grip (world.ts anchors the shaft to that hand).
+    const phase = s.z / 1.35;
+    const walking = f < 1180;
+    const expr: Expr = f < 1185 ? "grin" : f < 1260 ? "smile" : f < 1285 ? "grin" : "laugh";
+    sinta({ mode: walking ? "stroll" : "stand", phase: q(phase, 240), expr,
+      blink: lidAt(t, 3, [1187 / FPS, 1262 / FPS, 1290 / FPS]),
+      look: f >= 1218 && f < 1242 ? 1 : 0, // eyes on the bag while the capsule goes in
+      wave: 0,
+      headTilt: f >= 1285 ? q(4.5 * Math.sin(t * 2.6), 30) : f >= 1218 && f < 1242 ? 4 : 0,
+      tilt: f >= 1285 ? q(1.8 * Math.sin(t * 2.1), 30) : 0 },
+      sintaFront(0.12, true, walking ? q(phase, 240) : 0));
+    extra(cam, out, 21, WARGA[0], "w0", -2.6, 31.5, "laugh", t, 0.94, q(Math.sin(t * 8 + 1), 30),
+      { headTilt: q(4 * Math.sin(t * 2.3), 30) });
+    extra(cam, out, 26, WARGA[1], "w1", 0.9, 31.8, "grin", t, 0.94, q(Math.sin(t * 8 + 3), 30),
+      { headTilt: q(4 * Math.sin(t * 2.7), 30) });
+    // tail re-click: no burst fx (see shot 3 note — it read as broken ribs through the face)
+    const v = (f - 1405) / 22; // sparkle as the tim question lands
+    if (v >= 0 && v < 1) out.fx.push({ key: `stars${q(v, 30)}`, cw: 600, ch: 600,
+      draw: (p) => fxStars(p, q(v, 30)), x: s.x - cam.right.x * 0.55, y: 1.85, z: s.z - cam.right.z * 0.55, w: 1.3, h: 1.3 });
   }
   return out;
 };

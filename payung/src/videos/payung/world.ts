@@ -115,6 +115,7 @@ export class World {
     this.hemi = new THREE.HemisphereLight("#cfe6ff", "#6c5c8c", 1.1);
     this.sun = new THREE.DirectionalLight("#fff0d6", 2.6);
     this.sun.castShadow = true;
+    this.sun.shadow.intensity = 0.62; // softer house shadows: the shadowed road half stays readable
     this.sun.shadow.mapSize.set(4096, 4096);
     this.fill = new THREE.DirectionalLight("#9fb8ff", 0.35);
     R.add(this.hemi, this.sun, this.sun.target, this.fill, this.fill.target);
@@ -130,7 +131,12 @@ export class World {
 
     // ---- materials (painted, two-tone) ----
     M.grass = lam("grassPayung", () => ({ map: grassHD(), side: THREE.DoubleSide }));
-    M.road = lam("roadStone", () => ({ map: stoneHD("roadStone", ["#a8b0be", "#99a2b2", "#b6bdc9", "#8d97a8"]), emissive: "#454f5e" }));
+    // road lifted hard (round-1 scene-5/6 + cover: the road rendered as a big empty BLACK band).
+    // Lighter stone + strong blue-grey emissive so even the house-shadowed half reads as wet
+    // asphalt, never a void; built directly (not via the lam cache) for the two-tone lift term.
+    M.road = twoTone(new THREE.MeshLambertMaterial({
+      map: stoneHD("roadStone", ["#bcc4d2", "#aeb8c8", "#c9d1de", "#a2aec0"]),
+      emissive: "#7e90ab", emissiveIntensity: 0.9 }), 2.2);
     M.sidewalk = lam("sidewalkStone", () => ({ map: stoneHD("sidewalkStone", ["#cfc4ae", "#bfb198", "#ddd2bc", "#b3a487"]) }));
     M.wood = lam("wood", () => ({ map: beam() }));
     M.plank = lam("planksHD", () => ({ map: planksHD() }));
@@ -164,6 +170,9 @@ export class World {
     b.add(quadUp(-5.6, -3.5, -85, 85, 1, 64, 0.02), M.sidewalk);
     b.add(quadUp(3.5, 5.6, -85, 85, 1, 64, 0.02), M.sidewalk);
     for (const sd of [-1, 1]) b.add(boxGeo(V(sd * 3.5 - 0.09, 0, -85), V(sd * 3.5 + 0.09, 0.055, 85), 4), M.cream);
+    // painted road edge lines: they draw the eye along the street and break up the road surface
+    // in the tracking / golden / hero framings so it never reads as one empty dark slab
+    for (const sd of [-1, 1]) b.add(boxGeo(V(sd * 3.22 - 0.07, 0.012, -85), V(sd * 3.22 + 0.07, 0.032, 85), 0), M.white);
     for (let z = -82; z <= 82; z += 4.2) {
       if (Math.abs(z - 10.5) < 3) continue; // crosswalk gap by the warung
       b.add(boxGeo(V(-0.1, 0.004, z), V(0.1, 0.02, z + 1.9), 0), M.white);
@@ -292,17 +301,19 @@ export class World {
       glow.position.set(-6.96, 1.75, -20.9); glow.rotation.y = Math.PI / 2; glow.layers.set(NOINK); R.add(glow);
       b.add(boxGeo(V(-7.0, 1.02, -21.55), V(-6.9, 2.48, -20.25), 0), M.wood);
       // flower pots on the porch + a pair of sandals by the step
-      for (const [px, pz] of [[-6.5, -20.6], [-6.5, -17.5], [-5.95, -16.95]] as const) {
+      for (const [px, pz] of [[-6.5, -20.6], [-6.5, -17.5], [-5.72, -16.3]] as const) {
         const pot = new THREE.CylinderGeometry(0.2, 0.15, 0.3, 10);
         b.add(pot, M.coral, new THREE.Matrix4().makeTranslation(px, 0.29, pz));
         const bush = new THREE.SphereGeometry(0.27, 10, 8); bush.scale(1, 0.75, 1);
         b.add(bush, M.leaf2, new THREE.Matrix4().makeTranslation(px, 0.58, pz));
       }
       for (const dz of [-0.16, 0.16]) b.add(boxGeo(V(-5.75, 0.1, -19 + dz - 0.07), V(-5.42, 0.16, -19 + dz + 0.07), 0), M.pink);
-      // THE tongkat-ronda umbrella: 2.4 m of closed canopy + long shaft + curved hook handle, leaning on the
-      // wall beside the door (base x -6.12 z -16.5 on the porch edge, top against the wall x -6.88 y 2.32).
-      // Sinta stands at (-4.3, -19): >2.4 m clear of it, and it clears the door (z -19.58..-18.42) and post.
-      const base = V(-6.12, 0.14, -16.5), top = V(-6.88, 2.32, -16.95);
+      // THE tongkat-ronda umbrella: 2.25 m of closed canopy + long shaft + curved hook handle, leaning
+      // by the porch post north of the door (base x -5.95 z -16.75, top x -6.75 y 2.22 z -17.05).
+      // Sinta stands at (-5.15, -17.9): from the hook camera (north-east) the umbrella reads fully
+      // beside her body at ~26% frame x, never aligned behind her head; it clears the door
+      // (z -19.58..-18.42), the porch post (-5.85,-17.15) and the moved flower pot (-5.72,-16.3).
+      const base = V(-5.95, 0.14, -16.75), top = V(-6.75, 2.22, -17.05);
       const axis = top.clone().sub(base), len = axis.length(); axis.normalize();
       const at = (u: number) => base.clone().addScaledVector(axis, u * len);
       b.add(cylBetween(at(0.02), at(1.0), 0.028, 0.02), M.dark); // long shaft
@@ -337,8 +348,10 @@ export class World {
       const edgeY = 2.62;
       b.add(quad(V(o.awnEdgeX, edgeY, o.z1 - 0.35), V(o.awnEdgeX, edgeY, o.z0 + 0.35),
         V(-7.3, edgeY + 0.52, o.z0 + 0.35), V(-7.3, edgeY + 0.52, o.z1 - 0.35), w / 1.4, 1), awn);
+      // diagonal braces instead of ground posts: a post at the awning edge (x -4.17 toko) sat east of
+      // Sinta's run line and sliced across her body for a few frames in the side-tracking shot
       for (const pz of [o.z0 + 0.65, o.z1 - 0.65])
-        b.add(cylBetween(V(o.awnEdgeX + 0.18, 0, pz), V(o.awnEdgeX + 0.18, edgeY - 0.04, pz), 0.06), M.wood);
+        b.add(cylBetween(V(-7.2, 1.95, pz), V(o.awnEdgeX + 0.1, edgeY - 0.04, pz), 0.055), M.wood);
       // spanduk sign on the facade above the awning (a hanging sign at the awning edge would slice
       // through Sinta's open canopy in shot 3: canopy apex 2.31 m, radius 0.88 at x ~-4.7, z ~4.1)
       const signY = o.h - 0.25;
@@ -420,6 +433,7 @@ export class World {
     motor(-5.15, 19.3, 0.12, M.red);       // by the warung (clear of Sinta's run line x -5.05, z <= 13.6)
     motor(-5.3, -3.6, -0.08, M.blue);      // by the toko
     motor(5.2, 33.2, Math.PI + 0.1, M.teal);
+    motor(5.15, 15.8, Math.PI - 0.12, M.coral); // east sidewalk: golden-shot background/foreground edge
     const gerobak = (x: number, z: number, yaw: number, seed: number) => {
       const m = new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(1, 1, 1));
       const put = (g: THREE.BufferGeometry, mat: THREE.Material) => b.add(g, mat, m);
@@ -469,6 +483,21 @@ export class World {
       const lid = new THREE.CylinderGeometry(0.37, 0.37, 0.08, 12);
       b.add(lid, M.dark, new THREE.Matrix4().makeTranslation(cx, 0.83, cz));
     }
+    // low flower pots on the west sidewalk edge: foreground interest at the bottom of the closer
+    // v4 framings (never tall enough to cover a face/caption), all clear of Sinta's paths
+    // (hook stand x -5.15, run line x -5.05, tracking x >= -4.4) and of every camera position
+    for (const [px, pz] of [[-4.15, -20.6], [-4.15, 6.9], [-4.15, 12.3],
+      [-4.15, 22.6], [-4.15, 28.9], [4.15, -13.8], [4.15, 25.8]] as const) {
+      const pot = new THREE.CylinderGeometry(0.24, 0.18, 0.36, 10);
+      b.add(pot, M.coral, new THREE.Matrix4().makeTranslation(px, 0.18, pz));
+      const bush = new THREE.SphereGeometry(0.32, 10, 8); bush.scale(1, 0.72, 1);
+      b.add(bush, M.leaf2, new THREE.Matrix4().makeTranslation(px, 0.52, pz));
+      for (let k = 0; k < 3; k++) {
+        const fl = new THREE.SphereGeometry(0.075, 8, 6);
+        b.add(fl, jarCols[k % jarCols.length],
+          new THREE.Matrix4().makeTranslation(px + (k - 1) * 0.17, 0.68 + (k % 2) * 0.08, pz + (k - 1) * 0.1));
+      }
+    }
     // foreground leaf clusters (toggled per shot): branch + leaf balls high at the frame edge
     for (const fg of FOREGROUND) {
       const fb = new Batch();
@@ -495,13 +524,25 @@ export class World {
 
     // ---- wet road + puddles + ripples (opacity follows wetAt/rainAt; own materials per World for xfade) ----
     for (const [x0, x1, y] of [[-3.5, 3.5, 0.012], [-5.6, -3.5, 0.032], [3.5, 5.6, 0.032]] as const) {
-      const wm = new THREE.MeshBasicMaterial({ color: "#54677f", transparent: true, opacity: 0, depthWrite: false });
+      const wm = new THREE.MeshBasicMaterial({ color: "#93a9c4", transparent: true, opacity: 0, depthWrite: false });
       const wet = new THREE.Mesh(quadUp(x0, x1, -60, 60, 1, 1, y), wm);
       wet.renderOrder = 1; wet.layers.set(NOINK); R.add(wet); this.wetMats.push(wm);
     }
     this.puddleMat = new THREE.MeshPhongMaterial({ color: "#8fc6e4", specular: "#ffffff", shininess: 110,
       transparent: true, opacity: 0, depthWrite: false });
     const puddleSpots: [number, number, number][] = [];
+    // deterministic foreground puddles for the closer v4 framings: hook, warung/crosswalk, run line,
+    // tracking, golden stroll and tail — reflective foreground instead of empty black road
+    for (const [x, z, r] of [[-2.5, -16.9, 1.05], [-3.7, -18.7, 0.85], [-1.7, -19.4, 0.8],
+      [-2.7, 10.9, 1.0], [-0.6, 11.6, 0.85], [-4.9, 5.6, 0.8], [-5.0, 7.6, 0.85], [-5.0, 9.6, 0.8],
+      [-4.9, 11.6, 0.75], [-2.6, 6.4, 0.9], [-1.9, 9.8, 0.85], [-2.9, 17.8, 0.9], [-2.7, 23.4, 0.9],
+      [-2.8, 28.6, 0.85], [-2.6, 32.8, 0.9], [0.4, 35.6, 0.8]] as const) {
+      puddleSpots.push([x, z, r]);
+      const g = new THREE.CircleGeometry(r, 20); g.rotateX(-Math.PI / 2); g.scale(1, 1, 0.62);
+      const p = new THREE.Mesh(g, this.puddleMat);
+      p.position.set(x, Math.abs(x) > 3.5 ? 0.04 : 0.02, z); p.renderOrder = 2; p.layers.set(NOINK);
+      R.add(p);
+    }
     for (let i = 0; i < 30; i++) {
       const sd = hh(i, 91), x = sd < 0.55 ? -3 + hh(i, 92) * 6 : (i % 2 ? 1 : -1) * (4 + hh(i, 92) * 1.2);
       const z = -34 + i * 2.7 + hh(i, 93) * 1.8, r = 0.55 + hh(i, 94) * 0.95;
@@ -518,7 +559,8 @@ export class World {
     R.add(this.ripples);
     // ---- rain streaks (instanced, slanted; exclusion zones applied per frame) ----
     this.rainMat = new THREE.MeshBasicMaterial({ color: "#cfe8ff", transparent: true, opacity: 0, depthWrite: false });
-    this.rain = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.007, 0.46, 5), this.rainMat, 850);
+    // thicker/longer streaks (was r0.0095 x 0.55: near-invisible in the hook still)
+    this.rain = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.013, 0.013, 0.68, 5), this.rainMat, 850);
     this.rain.frustumCulled = false; this.rain.renderOrder = 4; this.rain.layers.set(NOINK);
     R.add(this.rain);
     this.drips = new THREE.InstancedMesh(new THREE.SphereGeometry(0.02, 8, 6),
@@ -548,6 +590,18 @@ export class World {
     const hookGeo = new THREE.TorusGeometry(0.055, 0.016, 8, 16, Math.PI * 1.3);
     const hook = new THREE.Mesh(hookGeo, lam("miniHandle", () => ({ color: "#f26d5b" })));
     hook.position.set(0.045, -0.045, 0); hook.rotation.z = 2.5;
+    // grip sleeve + finger rings at the group origin (= Sinta's raised hand anchor): the handle is
+    // visibly held, never floating beside the hand, in the click close-ups
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.17, 12),
+      lam("miniHandle", () => ({ color: "#f26d5b" })));
+    grip.castShadow = true;
+    const fingers: THREE.Mesh[] = [];
+    for (const fy of [-0.04, 0.005, 0.05]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.0125, 8, 16),
+        lam("sintaSkin", () => ({ color: "#d9a877" })));
+      ring.rotation.x = Math.PI / 2; ring.position.y = fy;
+      fingers.push(ring);
+    }
     const canopyGeo = new THREE.ConeGeometry(1, 0.42, 24, 1, true); canopyGeo.translate(0, 0.21, 0); // rim y0, apex y0.42
     this.canopy = new THREE.Mesh(canopyGeo, canopyMat); this.canopy.castShadow = true;
     const tipGeo = new THREE.ConeGeometry(0.028, 0.16, 10); tipGeo.translate(0, 0.08, 0);
@@ -556,7 +610,7 @@ export class World {
     this.runner = new THREE.Mesh(runnerGeo, lam("miniRunner", () => ({ color: "#f2c230" })));
     const ribGeo = new THREE.CylinderGeometry(0.008, 0.008, 1, 5); ribGeo.translate(0, 0.5, 0);
     for (let i = 0; i < 8; i++) { const rib = new THREE.Mesh(ribGeo, M.dark); this.ribs.push(rib); this.umbrella.add(rib); }
-    this.umbrella.add(this.shaft, hook, this.canopy, this.tip, this.runner);
+    this.umbrella.add(this.shaft, hook, grip, ...fingers, this.canopy, this.tip, this.runner);
     this.umbrella.visible = false;
     R.add(this.umbrella);
     // ---- the capsule (segenggaman: 0.30 m long, r 0.058, strap + click button) ----
@@ -575,7 +629,15 @@ export class World {
       const button = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.025, 10),
         lam("capsuleButton", () => ({ color: "#f2c230" })));
       button.rotation.z = Math.PI / 2; button.position.set(0.062, -0.02, 0);
-      this.capsule.add(body, capT, capB, band, strap, button);
+      // finger rings around the lower capsule: held segenggaman, not floating above the hand
+      const gripRings: THREE.Mesh[] = [];
+      for (const fy of [-0.085, -0.04]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 8, 18),
+          lam("sintaSkin", () => ({ color: "#d9a877" })));
+        ring.rotation.x = Math.PI / 2; ring.position.y = fy;
+        gripRings.push(ring);
+      }
+      this.capsule.add(body, capT, capB, band, strap, button, ...gripRings);
       this.capsule.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
       this.capsule.visible = false;
       R.add(this.capsule);
@@ -663,10 +725,11 @@ export class World {
     const sp = sintaAt(id, f);
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0; right.normalize();
     const toCam = V(cam.position.x - sp.x, 0, cam.position.z - sp.z).normalize();
-    const bob = (id === 4 || id === 5) ? 0.02 * Math.cos(4 * Math.PI * (sp.z / 1.35)) : 0;
-    const swayX = id === 6 ? 0.05 * Math.sin(t * 2.1) : 0; // matches cast wave sway
-    // raised right hand: design (443, 314) -> +0.28 m screen-right, y 1.29, 0.16 m in front of the card plane
-    const hand = V(sp.x, 0, sp.z).addScaledVector(right, 0.28 + swayX).addScaledVector(toCam, 0.16);
+    const bob = (id === 4 || id === 5 || (id === 6 && f < 1180)) ? 0.02 * Math.cos(4 * Math.PI * (sp.z / 1.35)) : 0;
+    // raised right hand: design (443, 314) -> +0.28 m screen-right, y 1.29, 0.16 m in front of the
+    // card plane (clearance so the opening canopy rim never slices the head card). Cast keeps
+    // wave = 0 whenever the umbrella/capsule is held, so this anchor is the exact grip point.
+    const hand = V(sp.x, 0, sp.z).addScaledVector(right, 0.28).addScaledVector(toCam, 0.16);
     hand.y = 1.29 + bob;
     // selempang bag mouth: design (405, 682) -> +0.21 m screen-right, y 0.60
     const bagMouth = V(sp.x, 0, sp.z).addScaledVector(right, 0.21).addScaledVector(toCam, 0.14);
@@ -683,20 +746,25 @@ export class World {
     this.capsule.visible = um.show && o <= 0.02;
     if (this.umbrella.visible) {
       this.umbrella.position.copy(hand);
-      // tilt the canopy a touch toward the camera + a gentle sway; canopy stays above/behind the crown
-      const tiltQ = new THREE.Quaternion().setFromAxisAngle(right, -0.1);
-      const swayQ = new THREE.Quaternion().setFromAxisAngle(toCam, 0.045 * Math.sin(t * 1.7) + (id === 6 ? 0.03 * Math.sin(t * 2.1) : 0));
+      // tilt the canopy a touch toward the camera + a gentle sway around the grip (the grip itself
+      // never leaves the hand); sway is damped while opening so the rim cannot dip into the crown
+      const tiltQ = new THREE.Quaternion().setFromAxisAngle(right, -0.08);
+      const swayQ = new THREE.Quaternion().setFromAxisAngle(toCam,
+        (0.035 * Math.sin(t * 1.7) + (id === 6 && f >= 1285 ? 0.02 * Math.sin(t * 2.1) : 0)) * (0.35 + 0.65 * o));
       this.umbrella.quaternion.copy(swayQ).multiply(tiltQ);
       this.shaft.scale.set(1, shaftLen, 1);
       this.canopy.position.y = rimY;
       this.canopy.scale.set(radius, 1.15 - 0.15 * o, radius);
       this.tip.position.y = rimY + 0.42 * (1.15 - 0.15 * o);
       this.runner.position.y = Math.max(0.12, rimY - 0.2);
-      const ribLen = Math.hypot(radius, 0.42 * (1.15 - 0.15 * o));
+      // ribs inset under the canopy (end at 92% of the radius, tucked 0.03 above the rim plane)
+      // so no rib tip can poke past the canopy edge toward a face; the starburst in the round-1
+      // stills was the click fxBurst (removed in cast.ts), these only seam the canopy underside
+      const ribLen = Math.hypot(radius * 0.92, 0.42 * (1.15 - 0.15 * o) - 0.03);
       const apex = V(0, rimY + 0.42 * (1.15 - 0.15 * o), 0);
       this.ribs.forEach((rib, i) => {
         const a = (i / 8) * Math.PI * 2 + 0.39;
-        const rimPt = V(Math.cos(a) * radius, rimY + 0.012, Math.sin(a) * radius);
+        const rimPt = V(Math.cos(a) * radius * 0.92, rimY + 0.03, Math.sin(a) * radius * 0.92);
         rib.position.copy(apex);
         rib.quaternion.setFromUnitVectors(V(0, 1, 0), rimPt.sub(apex).normalize());
         rib.scale.set(1, ribLen, 1);
@@ -708,19 +776,20 @@ export class World {
       pos.y += Math.sin(carry * Math.PI) * 0.22 + 0.1; // arc out of the bag, capsule centre above the grip
       pos.addScaledVector(toCam, Math.sin(carry * Math.PI) * 0.12); // swings clear of the card plane
       this.capsule.position.copy(pos);
-      this.capsule.rotation.set(0.5 * (1 - carry), Math.atan2(toCam.x, toCam.z), 0.35 * (1 - carry));
+      // yaw + 0.85 turns the yellow click button toward camera-right so the grip + button read
+      this.capsule.rotation.set(0.5 * (1 - carry), Math.atan2(toCam.x, toCam.z) + 0.85 * carry, 0.35 * (1 - carry));
       const shrink = um.carry < 0.04 ? 0.55 + 0.45 * (um.carry / 0.04) : 1; // tucked into the bag at carry 0
       this.capsule.scale.setScalar(shrink);
     }
 
     // ---- rain, ripples, puddles, wet ground, canopy drips ----
-    this.rainMat.opacity = 0.55 * rain;
+    this.rainMat.opacity = 0.88 * rain; // first hook drops (rain 0.75) must already read in frame 0
     this.rain.visible = rain > 0.01;
     if (this.rain.visible) {
       const canopyC = hand.clone(); canopyC.y = 0;
       const slant = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.16));
       for (let i = 0; i < 850; i++) {
-        const hx = (hh(i, 41) - 0.5) * 27, hz = (hh(i, 42) - 0.5) * 34;
+        const hx = (hh(i, 41) - 0.5) * 19, hz = (hh(i, 42) - 0.5) * 25; // denser in-frame (was 27x34 m)
         const y = 9.5 - ((hh(i, 43) * 9.5 + t * (7 + hh(i, 44) * 2.5)) % 9.5);
         const x = focus.x + hx + (9.5 - y) * 0.14, z = focus.z + hz;
         let hide = false;
@@ -746,8 +815,8 @@ export class World {
       }
       this.ripples.instanceMatrix.needsUpdate = true;
     }
-    this.puddleMat.opacity = 0.82 * wet;
-    for (const wm of this.wetMats) wm.opacity = 0.22 * wet;
+    this.puddleMat.opacity = 0.9 * wet;
+    for (const wm of this.wetMats) wm.opacity = 0.26 * wet; // wet sheen lifts the road out of black
     const dripping = um.show && o > 0.9 && rain > 0.3;
     this.drips.visible = dripping;
     if (dripping) {

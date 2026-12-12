@@ -68,16 +68,19 @@ const Overlay: React.FC = () => {
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       {f >= ha && f < hb && (
-        <div style={{ position: "absolute", inset: 0, opacity: fade(f, ha, hb + 4) }}>
+        // hook title at FULL opacity from frame 0 (no fade-in: the first frame must already
+        // carry the hook); only the last 8 frames fade out into the next beat
+        <div style={{ position: "absolute", inset: 0, opacity: Math.max(0, Math.min(1, (hb - f) / 8)) }}>
           <ThumbTitle title="PAYUNG SELALU|KETINGGALAN?!" hot={["KETINGGALAN"]} top />
         </div>
       )}
-      {/* shot 3: capsule in the raised hand (screen ~x650 y1010); chip upper-left, clear of her face */}
-      <Chip text="SEGENGAMMAN" window={CHIPS.segenggaman} left={48} top={600} width={452} fontSize={58}
-        arrow={{ x1: 462, y1: 716, x2: 642, y2: 1002 }} />
-      {/* shot 3 click + into shot 4: arrow to the canopy apex (screen ~x645 y665) */}
-      <Chip text="KLIK, LANGSUNG KEBUKA" window={CHIPS.klik} left={140} top={262} width={800} fontSize={64}
-        arrow={{ x1: 545, y1: 392, x2: 645, y2: 652 }} bg="#7FE3D4" />
+      {/* shot 3: capsule in the raised hand (screen ~x640 y820 after the lower-look reframe);
+          chip upper-left, clear of her face */}
+      <Chip text="SEGENGAMMAN" window={CHIPS.segenggaman} left={48} top={520} width={452} fontSize={58}
+        arrow={{ x1: 462, y1: 640, x2: 640, y2: 815 }} />
+      {/* shot 3 click + into shot 4: arrow to the canopy apex (screen ~x650 y445) */}
+      <Chip text="KLIK, LANGSUNG KEBUKA" window={CHIPS.klik} left={140} top={210} width={800} fontSize={64}
+        arrow={{ x1: 545, y1: 340, x2: 650, y2: 445 }} bg="#7FE3D4" />
       {/* shot 6 hero: arrow to the canopy apex (screen ~x650 y685) */}
       <Chip text="PILIH VARIAN OTOMATIS YA" window={CHIPS.varian} left={110} top={252} width={860} fontSize={62}
         arrow={{ x1: 540, y1: 382, x2: 650, y2: 668 }} />
@@ -92,11 +95,12 @@ const PayungShort: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
   </AbsoluteFill>
 );
 
-/** cover: hero frame 1345 (shot 6 grin under the open umbrella) shifted to frame 0 + ThumbTitle.
+/** cover: frame 1355 (shot 6 frontal question beat, laugh under the open umbrella, canopy apex
+ *  clear of the title) shifted to frame 0 + ThumbTitle.
  *  hot is ["KEBUKA"] without "!": Thumbnail.tsx strips punctuation before matching the hot set. */
 const PayungCover: React.FC = () => (
   <AbsoluteFill>
-    <Sequence from={-1201}>
+    <Sequence from={-1355}>
       <BridgeShort captions={false} />
     </Sequence>
     <ThumbTitle title="KLIK LANGSUNG|KEBUKA!" hot={["KEBUKA"]} top />
