@@ -229,13 +229,13 @@ const tears = (p: Pen, k: number) => { // air mata bawang, design space 600x1000
   p.stroke([[362, 300], [372, 380 + k * 60]], 13, "#7fd4e8");
   p.ell(228, 395 + k * 60, 13, 18, "#7fd4e8", 0); p.ell(372, 395 + k * 60, 13, 18, "#7fd4e8", 0);
 };
-const plate = (p: Pen) => { p.rot = null; p.ell(430, 640, 78, 30, "#f7f1e1", 7); p.ell(430, 636, 52, 19, "#e8dcc2", 0); };
+const plateAt = (p: Pen, cx: number) => { p.rot = null; p.ell(cx, 610, 78, 30, "#f7f1e1", 7); p.ell(cx, 606, 52, 19, "#e8dcc2", 0); }; // v5: di atas top counter y0,65, selalu ditopang lengan
 /** lengan overlay per beat (bahu kartu ~ (224|376, 404)): lengan baju + tangan kulit, digambar di atas badan */
-const armTo = (p: Pen, side: -1 | 1, hx: number, hy: number, sleeve = "#2f8a8a") => {
+const armTo = (p: Pen, side: -1 | 1, hx: number, hy: number, sleeve = "#2f8a8a", skin = SKIN_ID[2]) => {
   p.rot = null;
   const sx = side < 0 ? 224 : 376;
   p.line([[sx, 410], [(sx + hx) / 2 + side * 34, (410 + hy) / 2 + 26], [hx, hy]], sleeve, 30);
-  p.dot(hx, hy, 17, SKIN_ID[2]);
+  p.dot(hx, hy, 17, skin);
 };
 const spoon = (p: Pen, x: number, y: number) => { p.rot = null; p.stroke([[x, y], [x + 34, y - 44]], 9, "#9aa4ae"); p.ell(x + 40, y - 52, 15, 10, "#f2c94c", 4); };
 export const stage = (id: number, t: number, cam: CamInfo): Stage => {
@@ -253,7 +253,8 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
   };
   const teman = (expr: Expr, tx = -0.62, tz = 1.5) => {
     out.places.push(person(cam, who(7, TEMAN, "teman"), tx, 0, tz, { side: false, mirror: false },
-      { mode: "stand", expr, blink: lidAt(t, 7), look: -1 }, {}, 0.95, plate));
+      { mode: "stand", expr, blink: lidAt(t, 7), look: -1 }, {}, 0.95,
+      (p) => { plateAt(p, 380); armTo(p, 1, 375, 618, "#e8b93a", SKIN_ID[0]); }));
     blob(out, tx, 0, tz, 0.95);
   };
   const chopBob = Math.abs(Math.sin(t * Math.PI * 2.2)); // ritme pisau 2,2 Hz, sinkron world.ts
@@ -263,45 +264,53 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
   // hook: sejak frame 0 meringis mata berair, satu lengan memotong ritmis, satu menahan bawang
   if (id === 1) raka({ mode: "stand", expr: "pained", tilt: 3, look: -1 }, 0.48, 1.45, (p) => {
     tears(p, 0.35 + 0.4 * Math.min(1, f / 200));
-    armTo(p, 1, 478, 626); armTo(p, -1, 442, 660 - chopBob * 38);
+    // v5: tangan di atas top counter (dulu y desain 660 = di bawah top, tertutup counter solid),
+    // tangan pisau sinkron gagang pisau, tangan lain menahan bawang
+    armTo(p, 1, 478, 600); armTo(p, -1, 442, 595 - chopBob * 30); // tangan di gagang pisau
   });
   // sialnya: menyeka air mata bergantian, teman kos menunggu bawa piring
   if (id === 2) {
     const wipe = Math.sin(t * Math.PI * 1.6) > 0;
     raka({ mode: "stand", expr: "pained", tilt: 2, look: -1 }, 0.48, 1.45, (p) => {
       tears(p, Math.min(1, (f - 270) / 120));
-      armTo(p, 1, wipe ? 352 : 478, wipe ? 322 : 626);
-      armTo(p, -1, 442, 660 - chopBob * 38);
+      armTo(p, 1, wipe ? 352 : 478, wipe ? 322 : 600);
+      armTo(p, -1, 442, 595 - chopBob * 30); // tangan di gagang pisau
     });
     teman(f < 460 ? "neutral" : "nervous");
   }
   // untungnya: awal menyeka air mata (sisa), lalu menyendok bahan dari talenan ke mulut wadah
   if (id === 3) raka({ mode: "stand", expr: f < 650 ? "relief" : "grin", look: -1 }, 0.48, 1.45, (p) => {
-    if (f < 648) { tears(p, Math.max(0, 0.7 - (f - 560) / 130)); armTo(p, 1, 352, 322); armTo(p, -1, 210, 620); }
+    if (f < 648) { tears(p, Math.max(0, 0.7 - (f - 560) / 130)); armTo(p, 1, 352, 322); armTo(p, -1, 210, 615); }
     else { const cyc = (f - 648) / 42 % 1, reach = Math.sin(cyc * Math.PI);
-      armTo(p, 1, 505 + reach * 55, 620 - reach * 110); armTo(p, -1, 442, 640); }
+      // tangan naik ke atas mulut wadah (bibir y dunia 1,02 = desain ~460), bukan masuk ke kaca
+      armTo(p, 1, 505 - reach * 35, 620 - reach * 160); armTo(p, -1, 442, 615); }
   });
   // pencet: lengan kartu menekan tombol di atas tutup chopper, badan condong
   if (id === 4) raka({ mode: "stand", expr: f < 850 ? "smile" : "grin", tilt: 2, look: -1 }, 0.48, 1.45, (p) => {
-    const press = f >= 838 && f < 958 ? 28 : 0;
-    armTo(p, 1, 488, 360 + press); armTo(p, -1, 210, 630);
+    const press = f >= 838 && f < 958 ? 18 : 0; // v5: tangan tetap terlihat di atas tombol saat menekan
+    armTo(p, 1, 488, 350 + press); armTo(p, -1, 210, 615);
   });
   // makan/lega: sendok ke mulut berulang, teman ikut makan
   if (id === 5) {
     const bite = Math.sin(t * Math.PI * 1.1) > 0.25;
     raka({ mode: "stand", expr: bite ? "lick" : "laugh" }, 0.48, 1.45, (p) => {
-      plate(p); armTo(p, 1, bite ? 348 : 450, bite ? 372 : 610); if (!bite) spoon(p, 450, 610);
+      plateAt(p, 360); armTo(p, -1, 355, 618); // piring ditopang lengan kiri, bebas dari chopper
+      if (bite) { armTo(p, 1, 348, 372); spoon(p, 348, 372); }
+      else { armTo(p, 1, 400, 600); spoon(p, 400, 600); }
     });
     teman("laugh", -0.62, 1.45);
   }
   // ekor: tips potong kecil (1095-1210) -> nasi goreng + teman makan (1210-1304) -> pertanyaan ke kamera
   if (id === 6 && f < 1210) raka({ mode: "stand", expr: "smile", tilt: 3, look: -1 }, 0.48, 1.45, (p) => {
-    armTo(p, 1, 478, 626); armTo(p, -1, 442, 660 - chopBob * 38);
+    // talenan tips di depan Raka (manual +0,62): gagang pisau dunia x~0,84 = desain ~134
+    armTo(p, 1, 250, 600); armTo(p, -1, 150, 595 - chopBob * 30);
   });
   if (id === 6 && f >= 1210 && f < 1304) {
     const bite = Math.sin(t * Math.PI * 1.1) > 0.25;
     raka({ mode: "stand", expr: bite ? "lick" : "laugh" }, 0.48, 1.45, (p) => {
-      plate(p); armTo(p, 1, bite ? 348 : 450, bite ? 372 : 610); if (!bite) spoon(p, 450, 610);
+      plateAt(p, 360); armTo(p, -1, 355, 618);
+      if (bite) { armTo(p, 1, 348, 372); spoon(p, 348, 372); }
+      else { armTo(p, 1, 400, 600); spoon(p, 400, 600); }
     });
     teman("laugh", -0.62, 1.45);
   }

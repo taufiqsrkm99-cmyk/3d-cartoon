@@ -24,7 +24,7 @@ export const SHOTS: ShotDef[] = [
   { id: 2, a: 270, b: 560, light: "day", crowd: "nangis", tau: (t) => t },
   { id: 3, a: 560, b: 785, light: "day", crowd: "masuk", tau: (t) => t },
   { id: 4, a: 785, b: 960, light: "day", crowd: "pencet", tau: (t) => t },
-  { id: 5, a: 960, b: 1095, light: "golden", crowd: "makan", tau: (t) => t },
+  { id: 5, a: 960, b: 1095, light: "day", crowd: "makan", tau: (t) => t }, // v5: golden menggelapkan ungu + bawah kosong; siang terang
   { id: 6, a: 1095, b: TOTAL, light: "day", crowd: "hero", tau: (t) => t },
 ];
 export const XFADE: Record<number, number> = { 5: 10 };
@@ -78,20 +78,24 @@ const dolly = (pos: V3, look: V3, k: number, rest: Partial<Cam> = {}): Shot =>
 // Putaran 2: Raka di belakang meja (x=0,48, z=1,45; +x = kiri layar), prop di x~0,10, z~1,0.
 // Sumbu look x~0,0-0,28 supaya kepala Raka (setengah lebar 0,24) utuh di dalam frame 9:16
 // di semua shot; shot berdua (2/5/6b) lebih lebar agar teman (x=-0,62) ikut utuh.
-const S1a = (f: number) => dolly([0.42, 1.62, -1.85], [0.16, 1.12, 0.95], pushK(f, 0, 0.002), { fov: 46 });
-const S1b = (f: number) => dolly([0.3, 1.55, -1.65], [0.18, 1.1, 0.95], pushK(f, 130, 0.0018, 0.004, 30), { fov: 45, roll: -0.03 });
-const S2a = (f: number) => dolly([0.55, 1.7, -2.75], [0.02, 1.02, 1.0], pushK(f, 270, 0.0018), { fov: 47 });
-const S2b = (f: number) => dolly([0.4, 1.6, -2.35], [0.1, 1.03, 1.0], pushK(f, 440, 0.0016), { fov: 46, roll: 0.035 });
+// v5: kamera dilonggarkan (proyeksi dicek di akhir push-in tiap key): kepala+tangan Raka utuh,
+// chopper tidak terpotong kanan, counter solid mengisi bawah frame (lantai kosong hilang).
+// Shot berdua (2/5/6b) look x=-0,04 supaya span Raka..teman terpusat dengan margin dua sisi.
+const S1a = (f: number) => dolly([0.44, 1.62, -2.2], [0.2, 1.08, 0.95], pushK(f, 0, 0.0012), { fov: 46 });
+const S1b = (f: number) => dolly([0.4, 1.58, -2.15], [0.2, 1.08, 0.95], pushK(f, 130, 0.001, 0.0025, 30), { fov: 46, roll: -0.03 });
+const S2a = (f: number) => dolly([0.46, 1.64, -2.85], [-0.04, 1.04, 1.0], pushK(f, 270, 0.001), { fov: 47 });
+const S2b = (f: number) => dolly([0.44, 1.62, -2.7], [-0.02, 1.05, 1.0], pushK(f, 440, 0.0009), { fov: 46, roll: 0.035 });
 // awal shot 3: dapur utuh dari depan, Raka menyeka air mata, chopper meluncur masuk di samping Raka
-const S3a = (f: number) => dolly([0.62, 1.78, -2.65], [0.08, 1.0, 0.95], pushK(f, 560, 0.0016), { fov: 47 });
-const S3b = (f: number) => dolly([0.45, 1.62, -2.1], [0.12, 1.02, 0.95], pushK(f, 680, 0.0014), { fov: 46, roll: -0.025 });
-const S4a = (f: number) => dolly([0.38, 1.58, -1.8], [0.2, 1.14, 0.95], pushK(f, 785, 0.0016), { fov: 45 });
-const S4b = (f: number) => dolly([0.32, 1.5, -1.45], [0.22, 1.17, 0.95], pushK(f, 860, 0.0012, 0.005, 26), { fov: 44, roll: 0.03 });
-const S5a = (f: number) => dolly([0.5, 1.68, -2.9], [0.0, 1.0, 1.0], pushK(f, 960, 0.0016), { fov: 47, roll: -0.03 });
+const S3a = (f: number) => dolly([0.52, 1.7, -2.7], [0.0, 1.02, 0.95], pushK(f, 560, 0.001), { fov: 47 });
+const S3b = (f: number) => dolly([0.46, 1.62, -2.5], [0.02, 1.04, 0.95], pushK(f, 680, 0.0009), { fov: 46, roll: -0.025 });
+const S4a = (f: number) => dolly([0.38, 1.6, -2.25], [0.16, 1.1, 0.95], pushK(f, 785, 0.0012), { fov: 46 });
+const S4b = (f: number) => dolly([0.36, 1.56, -2.15], [0.18, 1.12, 0.95], pushK(f, 860, 0.001, 0.003, 26), { fov: 45, roll: 0.03 });
+const S5a = (f: number) => dolly([0.46, 1.64, -2.85], [-0.04, 1.04, 1.0], pushK(f, 960, 0.001), { fov: 47, roll: -0.03 });
 // ekor bervariasi mengikuti VO: tips potong kecil -> nasi goreng/teman makan -> pertanyaan ke kamera
-const S6a = (f: number) => dolly([0.42, 1.6, -1.95], [0.14, 1.03, 0.95], pushK(f, 1095, 0.0016), { fov: 46 });
-const S6b = (f: number) => dolly([0.5, 1.68, -2.9], [0.0, 1.0, 1.0], pushK(f, 1210, 0.0014), { fov: 47, roll: -0.025 });
-const S6c = (f: number) => dolly([0.35, 1.55, -1.7], [0.28, 1.08, 1.1], pushK(f, 1304, 0.0014, 0.0035, 30), { fov: 45, roll: 0.02 });
+// S6a look x=0,42: talenan tips digeser ke depan Raka (+0,62) dan chopper di kanan, keduanya utuh
+const S6a = (f: number) => dolly([0.5, 1.6, -2.45], [0.42, 1.05, 1.0], pushK(f, 1095, 0.0012), { fov: 46 });
+const S6b = (f: number) => dolly([0.46, 1.64, -2.85], [-0.04, 1.04, 1.0], pushK(f, 1210, 0.0009), { fov: 47, roll: -0.025 });
+const S6c = (f: number) => dolly([0.38, 1.58, -2.25], [0.2, 1.08, 1.05], pushK(f, 1304, 0.001, 0.0025, 30), { fov: 46, roll: 0.02 });
 const CAMS: Record<number, Key[]> = {
   1: [{ f: 0, s: S1a }, { f: 130, dur: 34, s: S1b }],
   2: [{ f: 270, s: S2a }, { f: 440, dur: 32, s: S2b }],

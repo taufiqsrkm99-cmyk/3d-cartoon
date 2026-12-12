@@ -4,7 +4,6 @@ import { Pass, Effect } from "postprocessing";
 import "@fontsource/baloo-2/800.css";
 import { InkPass } from "./videos/chopper/ink";
 import { BridgeShort, BRIDGE_FRAMES } from "./videos/chopper/Bridge";
-import { ThumbTitle } from "./videos/chopper/Thumbnail";
 import { CHIPS } from "./videos/chopper/story";
 
 // R3F applies the `dispose={null}` prop of <primitive> as a plain assignment
@@ -62,6 +61,31 @@ const Chip: React.FC<ChipProps> = ({ text, window: [a, b], left, top, width, fon
   );
 };
 
+/** v5 judul 2 baris ringkas di Root: ThumbTitle bawaan (158px) membungkus jadi 4 baris dan
+ *  menutupi wajah Raka di frame awal; versi ini font 112, atas y80, bawah ~330 — wajah bebas. */
+const Title2: React.FC<{ lines: [string, string]; hot: string }> = ({ lines, hot }) => (
+  <AbsoluteFill style={{ pointerEvents: "none" }}>
+    <AbsoluteFill style={{ background: "linear-gradient(to bottom, rgba(20,12,24,.5) 0%, rgba(20,12,24,.22) 22%, rgba(20,12,24,0) 36%)" }} />
+    <div style={{
+      position: "absolute", left: "50%", top: 80, width: 1000, transform: "translateX(-50%) rotate(-3deg)",
+      fontFamily: "'Baloo 2', 'Arial Black', sans-serif", fontWeight: 800, fontSize: 112, lineHeight: 1.04,
+      textAlign: "center", whiteSpace: "nowrap",
+    }}>
+      {lines.map((line, li) => (
+        <div key={li}>
+          {line.split(" ").map((w, i) => (
+            <span key={i} style={{
+              color: w.replace(/[^\p{L}\p{N}-]/gu, "") === hot ? "#FFD84A" : "#FFFFFF",
+              WebkitTextStroke: `20px ${INK}`, paintOrder: "stroke fill", textShadow: `0 10px 0 ${INK}`,
+              marginRight: i < line.split(" ").length - 1 ? 34 : 0,
+            }}>{w}</span>
+          ))}
+        </div>
+      ))}
+    </div>
+  </AbsoluteFill>
+);
+
 const Overlay: React.FC = () => {
   const f = useCurrentFrame();
   const [ha, hb] = CHIPS.hook;
@@ -69,15 +93,15 @@ const Overlay: React.FC = () => {
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       {f >= ha && f < hb && (
         <div style={{ position: "absolute", inset: 0, opacity: fade(f, ha, hb + 4) }}>
-          <ThumbTitle title="MOTONG BAWANG =|PUTUS CINTA?!" hot={["PUTUS"]} top />
+          <Title2 lines={["MOTONG BAWANG =", "PUTUS CINTA?!"]} hot="PUTUS" />
         </div>
       )}
-      <Chip text="WADAH 700 ML" window={CHIPS.wadah} left={64} top={300} width={560} fontSize={64}
-        arrow={{ x1: 470, y1: 430, x2: 545, y2: 850 }} />
-      <Chip text="PENCET, LANGSUNG HALUS" window={CHIPS.pencet} left={110} top={252} width={860} fontSize={62}
-        arrow={{ x1: 540, y1: 382, x2: 555, y2: 790 }} bg="#7FE3D4" />
-      <Chip text="BAHAN KERAS? POTONG KECIL DULU" window={CHIPS.tips} left={70} top={252} width={940} fontSize={56}
-        arrow={{ x1: 540, y1: 382, x2: 560, y2: 1120 }} />
+      <Chip text="WADAH 700 ML" window={CHIPS.wadah} left={90} top={150} width={520} fontSize={60}
+        arrow={{ x1: 430, y1: 262, x2: 500, y2: 855 }} />
+      <Chip text="PENCET, LANGSUNG HALUS" window={CHIPS.pencet} left={110} top={140} width={860} fontSize={60}
+        arrow={{ x1: 545, y1: 242, x2: 602, y2: 828 }} bg="#7FE3D4" />
+      <Chip text="BAHAN KERAS? POTONG KECIL DULU" window={CHIPS.tips} left={70} top={140} width={940} fontSize={54}
+        arrow={{ x1: 420, y1: 238, x2: 345, y2: 1115 }} />
     </AbsoluteFill>
   );
 };
@@ -96,7 +120,7 @@ const ChopperCover: React.FC = () => (
     <Sequence from={-900}>
       <BridgeShort captions={false} />
     </Sequence>
-    <ThumbTitle title="PENCET LANGSUNG|HALUS!" hot={["HALUS"]} top />
+    <Title2 lines={["PENCET LANGSUNG", "HALUS!"]} hot="HALUS" />
   </AbsoluteFill>
 );
 
