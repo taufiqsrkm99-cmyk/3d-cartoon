@@ -263,6 +263,21 @@ const propKoperKiri = (p: Pen) => { // suitcase in the left hang hand, mirrored 
   p.stroke([[122, 692], [122, 656], [202, 656], [202, 692]], 13, "#4a2e1a");
   p.dot(162, 652, 15);
 };
+
+const propKoperTerbukaKiri = (p: Pen) => { // open suitcase full of money, left hand (hook)
+  p.poly([[78, 700], [86, 540], [238, 528], [252, 700]], "#8a5a34", 11); // open lid
+  p.poly([[98, 688], [104, 562], [222, 552], [232, 688]], "#a06a3c", 0);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++)
+    p.poly([[92 + i * 52, 668 - r * 34], [140 + i * 52, 660 - r * 34], [144 + i * 52, 690 - r * 34], [96 + i * 52, 698 - r * 34]], r % 2 ? "#8ac45a" : "#6aa83e", 6);
+  p.g.fillStyle = "#2e5a1e"; p.g.font = "900 44px 'Baloo 2', sans-serif"; p.g.textAlign = "center";
+  p.g.fillText("$", 118, 648); p.g.fillText("$", 170, 640); p.g.fillText("$", 222, 648);
+  p.poly([[66, 700], [258, 700], [258, 838], [66, 838]], "#7a4b2a", 11);
+  p.poly([[66, 700], [258, 700], [258, 748], [66, 748]], "#8a5a34", 0);
+  for (const sx of [100, 196]) p.poly([[sx, 700], [sx + 22, 700], [sx + 22, 838], [sx, 838]], "#4a2e1a", 0);
+  p.ell(162, 772, 24, 18, "#e8c45a", 7);
+  p.stroke([[122, 700], [122, 664], [202, 664], [202, 700]], 13, "#4a2e1a");
+  p.dot(162, 660, 15);
+};
 const propSurat = (p: Pen) => { // held below the chin so the face stays visible (rater fix)
   p.poly([[206, 562], [402, 546], [414, 724], [218, 740]], "#fff8ea", 10);
   p.ell(310, 612, 34, 34, "#c23b2e", 7);
@@ -278,7 +293,7 @@ const propUangWave = (p: Pen) => { // fan of bills in the raised (wave) hand
   p.dot(443, 314, 15);
 };
 const propTongkat = (p: Pen) => { p.stroke([[192, 640], [176, 962]], 13, "#4a2e1a"); p.ell(194, 632, 17, 17, "#e8c45a", 6); p.dot(192, 648, 14); };
-const PROPS: Record<string, (p: Pen) => void> = { koran: propKoran, koper: propKoper, koperKiri: propKoperKiri, surat: propSurat, uang: propUangWave, tongkat: propTongkat };
+const PROPS: Record<string, (p: Pen) => void> = { koran: propKoran, koper: propKoper, koperKiri: propKoperKiri, koperTerbuka: propKoperTerbukaKiri, surat: propSurat, uang: propUangWave, tongkat: propTongkat };
 
 type Opts = { expr?: Expr; wave?: number; tilt?: number; headTilt?: number; look?: number; facing?: -1 | 0 | 1; mode?: FrontOpts["mode"]; prop?: string; scale?: number; y?: number; noBlob?: boolean };
 const put = (cam: CamInfo, t: number, out: Stage, w: Who, x: number, z: number, o: Opts = {}) => {
@@ -333,10 +348,10 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
   LNAME = SHOTS[id - 1].light;
   findSun(cam, SUN);
   const wave = (s = 0.88) => q(s + 0.1 * Math.sin(t * 6.2), 12);
-  if (id === 1) { // hook: bayaran diterima, Eiffel di jendela
-    put(cam, t, out, W_VICTOR, 99.15, 0.2, { expr: t < 4.65 ? "grin" : "laugh", prop: "koper", look: 1, facing: 1, headTilt: -2 });
-    put(cam, t, out, W_ANDRE, 100.8, 0.28, { expr: "relief", wave: wave(0.7), prop: "uang", look: -1, facing: -1 });
-    stars(out, t, 99.7, 1.65, 0.55, 0.9);
+  if (id === 1) { // hook: Victor dekat kamera, koper uang terbuka, Eiffel besar memenuhi latar
+    put(cam, t, out, W_VICTOR, -0.8, -6.7, { expr: t < 4.65 ? "grin" : "laugh", prop: "koperTerbuka", look: 1, facing: 1, headTilt: -2, scale: 1.14 });
+    put(cam, t, out, W_ANDRE, 1.25, -8.3, { expr: "relief", wave: wave(0.7), prop: "uang", look: -1, facing: -1, scale: 1.05 });
+    stars(out, t, -0.4, 1.9, -7.0, 1.0);
   }
   if (id === 2) { // koran Paris
     const expr: Expr = t < 8.25 ? "neutral" : t < 12.0 ? "shock" : "grin";

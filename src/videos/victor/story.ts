@@ -69,8 +69,8 @@ const pushK = (f: number, f0: number, rate: number, punch = 0, n = 35) => {
 };
 const dolly = (pos: V3, look: V3, k: number, rest: Partial<Cam> = {}): Shot =>
   ({ pos: [look[0] + (pos[0] - look[0]) * k, look[1] + (pos[1] - look[1]) * k, look[2] + (pos[2] - look[2]) * k], look, ...rest });
-const C1a = (f: number) => dolly([101.15, 1.68, 3.35], [99.95, 1.38, 0.2], pushK(f, 0, 0.0023, 0.0045, 40), { fov: 74, roll: -0.04 });
-const C1b = (f: number) => dolly([98.75, 1.6, 2.45], [99.3, 1.42, 0.2], pushK(f, 105, 0.0023), { fov: 70, roll: 0.05 });
+const C1a = (f: number) => dolly([0.35, 1.7, -2.9], [-0.15, 2.9, -11], pushK(f, 0, 0.0023, 0.0045, 40), { fov: 80, roll: -0.04 });
+const C1b = (f: number) => dolly([-0.1, 1.62, -4.3], [-0.75, 1.55, -8.2], pushK(f, 105, 0.0023), { fov: 74, roll: 0.05 });
 const C2a = (f: number) => dolly([1.05, 1.62, 2.55], [-0.4, 1.38, 0.45], pushK(f, 198, 0.0023), { fov: 72, roll: 0.04 });
 const C2b = (f: number) => dolly([-2.6, 2.05, 4.7], [0.1, 1.75, -2.5], pushK(f, 360, 0.0021, 0.004, 35), { fov: 78, roll: -0.045 });
 const C3a = (f: number) => dolly([4.2, 2.4, 7.0], [-0.4, 3.6, -6], pushK(f, 503, 0.0019), { fov: 82, roll: 0.035 });
@@ -135,7 +135,7 @@ export const keyEnd = (id: number, f: number) => {
 };
 export type Dof = { f: number; dur?: number; cInf: number; focus?: (f: number) => V3 };
 export const DOF: Dof[] = [
-  { f: 0, cInf: 9 }, { f: 105, dur: 24, cInf: 12 },
+  { f: 0, cInf: 2 }, { f: 105, dur: 24, cInf: 4 },
   { f: 198, cInf: 11 }, { f: 360, dur: 26, cInf: 5 },
   { f: 503, cInf: 0 }, { f: 628, dur: 24, cInf: 11 },
   { f: 719, cInf: 12 }, { f: 852, cInf: 8 }, { f: 930, dur: 24, cInf: 11 },

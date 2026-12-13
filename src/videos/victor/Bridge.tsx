@@ -21,6 +21,7 @@ import { GradeEffect, GRADES, GRADE_STRENGTH, gradeFor } from "./grade";
 import { Kit } from "./build";
 import { TOTAL, FLASH_AT, SHOTS, layersAt, dofAt } from "./story";
 import { Captions } from "./Captions";
+import { ThumbTitle } from "./Thumbnail";
 import WORDS from "./words.json"; // hand-fixed copy of the voice's words.json (same file the shots are timed to)
 
 export const BRIDGE_FRAMES = TOTAL;
@@ -114,6 +115,11 @@ export const BridgeShort: React.FC<{ captions?: boolean }> = ({ captions = true 
     <AbsoluteFill style={{ background: "#cfe3f2" }}>
       {layersAt(f).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />)}
       {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
+      {captions && f < 112 && (
+        <AbsoluteFill style={{ opacity: f < 92 ? 1 : 1 - (f - 92) / 20 }}>
+          <ThumbTitle title="EIFFEL|DIJUAL?!" hot={["DIJUAL?!"]} />
+        </AbsoluteFill>
+      )}
       {captions && <Captions words={WORDS} />}
     </AbsoluteFill>
   );
