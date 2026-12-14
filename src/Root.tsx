@@ -1,12 +1,12 @@
 import React from 'react';
 import {Composition, Still} from 'remotion';
-import {DURATION_FRAMES, FPS, Hajatan} from './videos/hajatan/Hajatan';
+import {DURATION_FRAMES, FPS, SapiZebra} from './videos/sapi/Sapi';
 
 export const Root: React.FC = () => (
   <>
     <Composition
-      id="HajatanSarolangun"
-      component={Hajatan}
+      id="SapiZebra"
+      component={SapiZebra}
       durationInFrames={DURATION_FRAMES}
       fps={FPS}
       width={1080}
@@ -14,8 +14,8 @@ export const Root: React.FC = () => (
       defaultProps={{captions: true}}
     />
     <Still
-      id="HajatanCover"
-      component={Hajatan}
+      id="SapiZebraCover"
+      component={SapiZebra}
       width={1080}
       height={1920}
       defaultProps={{captions: false, cover: true}}
