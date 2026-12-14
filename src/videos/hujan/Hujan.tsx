@@ -40,8 +40,16 @@ function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 }
 
 // ---------- characters (bean-head cards, costumed, acting) ----------
+// GERAKAN = AKSI CERITA (perbaikan 2026-12-14 malam, permintaan bubub):
+// tidak ada bounce/joget generik. Setiap pose aksi digambar dengan tangan,
+// kaki, sandaran badan (lean) dan arah kepala yang berbeda di kartu 512x820;
+// varian pose (variant) memberi fase langkah/tangan, dan posisi aktor
+// berpindah nyata di adegan (lihat mesin segmen di bawah).
 type Expr = 'smile' | 'open' | 'laugh' | 'panic' | 'stern' | 'sad' | 'sleepy' | 'annoyed' | 'proud';
-type Pose = 'stand' | 'wave' | 'handsup' | 'hold' | 'paint' | 'laugh' | 'point' | 'think' | 'shrug' | 'thumbs' | 'sit';
+type Pose = 'stand' | 'wave' | 'handsup' | 'hold' | 'paint' | 'laugh' | 'point' | 'think' | 'shrug' | 'thumbs' | 'sit'
+  | 'hang' | 'reach' | 'startle' | 'cover' | 'coverWalk' | 'duck' | 'bow' | 'pull' | 'pointSky' | 'lookUp'
+  | 'present' | 'shake' | 'sitWait' | 'sitCover' | 'peek' | 'grip' | 'hug' | 'write' | 'pointDown'
+  | 'walk' | 'run' | 'carryWalk';
 type CharSpec = {skin: string; body: string; accent: string; hair: string; kind: 'hair' | 'hijab' | 'peci'; pattern?: 'dots' | 'stripe' | 'sarung' | 'lab' | 'almamater'};
 const CHARS: Record<string, CharSpec> = {
   sinta:    {skin: '#f2c79b', body: '#e4572e', accent: '#ffd84a', hair: '#2e6fb7', kind: 'hijab', pattern: 'dots'},
@@ -56,40 +64,182 @@ const POSE_ARMS: Record<Pose, [number, number, number, number]> = {
   hold: [196, 500, 316, 500], paint: [150, 580, 408, 438], laugh: [168, 548, 344, 548],
   point: [140, 565, 432, 360], think: [140, 565, 330, 372], shrug: [92, 392, 420, 392],
   thumbs: [140, 565, 408, 330], sit: [150, 545, 362, 545],
+  hang: [150, 150, 362, 150], reach: [140, 170, 372, 170], startle: [104, 300, 408, 300],
+  cover: [152, 128, 360, 128], coverWalk: [152, 128, 360, 128], duck: [150, 150, 362, 150],
+  bow: [188, 660, 324, 660], pull: [168, 250, 344, 270], pointSky: [138, 565, 428, 150],
+  lookUp: [140, 560, 360, 205], present: [196, 452, 316, 452], shake: [140, 565, 404, 330],
+  sitWait: [170, 545, 342, 545], sitCover: [138, 215, 374, 215], peek: [118, 430, 394, 430],
+  grip: [92, 440, 420, 440], hug: [330, 470, 182, 500], write: [176, 486, 306, 438],
+  pointDown: [140, 565, 420, 640], walk: [150, 545, 362, 600], run: [180, 470, 340, 545],
+  carryWalk: [150, 585, 372, 540],
 };
-function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
-  return canvasTex(`char-${name}-${pose}-${expr}-${prop ?? ''}`, 512, 820, (c) => {
+// varian fase: tangan/kaki/lean/kepala berubah nyata antar varian
+type PoseVar = {arms?: [number, number, number, number]; lean?: number; hipDrop?: number;
+  headDx?: number; headDy?: number; eyeDx?: number; eyeDy?: number; elbow?: number};
+const POSE_VARS: Partial<Record<Pose, PoseVar[]>> = {
+  hang: [ // angkat baju ke tali, tangan bergantian membetulkan
+    {arms: [150, 150, 362, 150], lean: -0.03, headDy: -10, eyeDy: -8},
+    {arms: [150, 150, 338, 330], lean: 0.05, headDx: 8, headDy: -6, eyeDy: -6},
+    {arms: [174, 330, 362, 150], lean: -0.05, headDx: -8, headDy: -6, eyeDy: -6},
+  ],
+  reach: [
+    {arms: [140, 170, 372, 170], lean: -0.04, headDy: -12, eyeDy: -9},
+    {arms: [162, 138, 350, 138], lean: -0.06, headDy: -14, eyeDy: -9},
+  ],
+  startle: [ // kaget: tangan naik di samping kepala, badan mundur
+    {arms: [104, 300, 408, 300], lean: -0.09, headDy: -6, eyeDy: -4, elbow: 60},
+    {arms: [96, 205, 416, 205], lean: -0.12, headDy: -8, eyeDy: -5, elbow: 66},
+  ],
+  cover: [ // tutup kepala / tutup telinga dari es jatuh
+    {arms: [152, 128, 360, 128], lean: 0.07, hipDrop: 20, headDy: 16, eyeDy: -3, elbow: 86},
+    {arms: [138, 215, 374, 215], lean: 0.05, hipDrop: 14, headDy: 12, elbow: 92},
+  ],
+  coverWalk: [
+    {arms: [152, 128, 360, 128], lean: 0.1, hipDrop: 18, headDy: 16, eyeDy: -3, elbow: 86},
+    {arms: [138, 215, 374, 215], lean: 0.08, hipDrop: 12, headDy: 12, elbow: 92},
+  ],
+  duck: [ // merunduk berlindung, tangan di kepala, lutut menekuk
+    {arms: [150, 150, 362, 150], lean: 0.24, hipDrop: 58, headDy: 22, elbow: 84},
+    {arms: [146, 176, 366, 176], lean: 0.3, hipDrop: 72, headDy: 28, elbow: 88},
+  ],
+  bow: [ // nunduk memungut jemuran/es: makin dalam per varian
+    {arms: [176, 560, 336, 580], lean: 0.14, hipDrop: 14, headDy: 14, eyeDy: 8},
+    {arms: [188, 660, 324, 660], lean: 0.24, hipDrop: 30, headDy: 20, eyeDy: 9},
+    {arms: [196, 716, 316, 716], lean: 0.32, hipDrop: 44, headDy: 24, eyeDy: 10},
+  ],
+  pull: [ // menarik jemuran turun dari tali, badan condong ke belakang
+    {arms: [168, 250, 344, 270], lean: -0.07, headDy: -8, eyeDy: -6},
+    {arms: [160, 302, 352, 322], lean: -0.13, headDy: -4, eyeDy: -4},
+  ],
+  pointSky: [ // mendongak menunjuk langit/awan/lift, sudut tangan mengikuti
+    {arms: [138, 565, 428, 150], lean: -0.05, headDx: 10, headDy: -14, eyeDx: 6, eyeDy: -10},
+    {arms: [138, 565, 398, 116], lean: -0.07, headDx: 12, headDy: -16, eyeDx: 6, eyeDy: -10},
+    {arms: [138, 565, 448, 208], lean: -0.03, headDx: 8, headDy: -12, eyeDx: 7, eyeDy: -8},
+  ],
+  lookUp: [ // mendongak, satu tangan menaungi mata
+    {arms: [140, 560, 360, 205], lean: -0.05, headDx: 8, headDy: -14, eyeDy: -10, elbow: 70},
+    {arms: [140, 560, 372, 560], lean: -0.06, headDx: 6, headDy: -15, eyeDy: -10},
+  ],
+  present: [ // menunjukkan es dua tangan ke kamera
+    {arms: [196, 452, 316, 452], lean: 0.04, headDy: 4, eyeDy: 3},
+    {arms: [190, 428, 322, 428], lean: 0.02, headDy: -2, eyeDy: 0},
+  ],
+  shake: [ // geleng menolak + tangan "bukan!" bergoyang
+    {arms: [140, 565, 404, 330], headDx: -30, eyeDx: -10, lean: -0.03},
+    {arms: [140, 565, 420, 318], headDx: 0, eyeDx: 0},
+    {arms: [140, 565, 436, 330], headDx: 30, eyeDx: 10, lean: 0.03},
+  ],
+  sitWait: [ // duduk menunggu, menoleh ke jendela
+    {arms: [170, 545, 342, 545], headDx: 0},
+    {arms: [170, 545, 342, 545], headDx: 18, eyeDx: 9, lean: 0.03},
+    {arms: [166, 545, 346, 545], headDx: 26, eyeDx: 11, lean: 0.05, headDy: -4, eyeDy: -4},
+  ],
+  sitCover: [ // duduk tutup telinga saat atap bunyi
+    {arms: [138, 215, 374, 215], lean: 0.09, headDy: 14, elbow: 90},
+    {arms: [152, 140, 360, 140], lean: 0.12, headDy: 18, elbow: 84},
+  ],
+  peek: [ // mengintip dari balik tirai/kusen, kepala menjulur
+    {arms: [118, 430, 394, 430], lean: 0.13, headDx: 34, eyeDx: 10, elbow: 40},
+    {arms: [112, 446, 400, 446], lean: 0.18, headDx: 50, eyeDx: 12, elbow: 44},
+  ],
+  grip: [ // berpegangan di kabin lift yang turun ngebut, lutut menekuk
+    {arms: [92, 440, 420, 440], lean: 0.04, hipDrop: 16, elbow: 58},
+    {arms: [88, 462, 424, 462], lean: -0.02, hipDrop: 26, headDy: 8, elbow: 62},
+  ],
+  hug: [ // kedinginan di puncak awan: memeluk diri, tangan menggosok lengan
+    {arms: [330, 470, 182, 500], lean: 0.06, hipDrop: 8, headDy: 8},
+    {arms: [322, 502, 190, 468], lean: 0.08, hipDrop: 10, headDy: 10},
+  ],
+  write: [ // petugas mencatat di clipboard, pulpen bergerak
+    {arms: [176, 486, 306, 438], lean: 0.07, headDy: 12, eyeDy: 8},
+    {arms: [176, 486, 326, 460], lean: 0.08, headDy: 13, eyeDy: 8},
+    {arms: [176, 486, 298, 466], lean: 0.07, headDy: 12, eyeDx: -4, eyeDy: 8},
+  ],
+  pointDown: [{arms: [140, 565, 420, 640], lean: 0.12, headDx: 10, headDy: 12, eyeDx: 6, eyeDy: 9}],
+  walk: [ // ayunan tangan berlawanan dengan langkah kaki
+    {arms: [156, 520, 356, 606], lean: 0.05},
+    {arms: [140, 566, 372, 566], lean: 0.04},
+    {arms: [356 - 200, 606, 356, 520], lean: 0.05},
+    {arms: [140, 566, 372, 566], lean: 0.04},
+  ],
+  run: [
+    {arms: [188, 452, 332, 556], lean: 0.14, hipDrop: 6},
+    {arms: [172, 540, 348, 448], lean: 0.16, hipDrop: 10},
+  ],
+  carryWalk: [ // satu tangan membawa keranjang, tangan lain mengayun
+    {arms: [150, 585, 374, 528], lean: 0.05},
+    {arms: [150, 585, 348, 602], lean: 0.04},
+  ],
+};
+// kaki per pose/varian: [lututX,lututY,kakiX,kakiY] kiri & kanan.
+// Kaki yang menapak selalu di y~776-786 (tanah); kaki melangkah terangkat.
+type Legs = [[number, number, number, number], [number, number, number, number]];
+const LEGS_STAND: Legs = [[206, 692, 196, 772], [306, 692, 316, 772]];
+const LEGS_WALK: Legs[] = [
+  [[168, 692, 140, 776], [332, 688, 368, 746]], // kiri menapak depan, kanan terangkat belakang
+  [[204, 694, 198, 780], [322, 676, 302, 722]], // lewat: kanan terangkat melangkah
+  [[180, 688, 144, 746], [344, 692, 372, 776]], // kanan menapak depan, kiri terangkat
+  [[190, 676, 210, 722], [308, 694, 314, 780]], // lewat: kiri terangkat melangkah
+];
+const LEGS_RUN: Legs[] = [
+  [[156, 676, 118, 762], [348, 664, 396, 716]],
+  [[186, 688, 168, 780], [330, 656, 356, 700]],
+  [[164, 664, 116, 716], [356, 676, 394, 762]],
+  [[182, 656, 156, 700], [326, 688, 344, 780]],
+];
+function legsFor(pose: Pose, variant: number): Legs {
+  if (pose === 'walk' || pose === 'carryWalk' || pose === 'coverWalk') return LEGS_WALK[variant % 4];
+  if (pose === 'run') return LEGS_RUN[variant % 4];
+  if (pose === 'sit' || pose === 'sitWait' || pose === 'sitCover')
+    return [[158, 646, 168, 772], [354, 646, 344, 772]];
+  if (pose === 'duck' || pose === 'grip') // lutut menekuk lebar
+    return [[150, 668, 146, 776], [362, 668, 366, 776]];
+  if (pose === 'cover') return [[176, 684, 162, 776], [336, 684, 350, 776]];
+  if (pose === 'startle') return [[196, 690, 172, 776], [322, 684, 356, 762]]; // satu kaki mundur
+  if (pose === 'bow') return [[200, 690, 186, 776], [318, 686, 340, 770]];
+  if (pose === 'peek') return [[196, 690, 178, 776], [330, 688, 352, 772]];
+  if (pose === 'hang' || pose === 'reach') return [[210, 692, 202, 778], [302, 692, 312, 778]]; // jinjit
+  if (pose === 'pull') return [[198, 690, 176, 776], [314, 688, 338, 772]];
+  return LEGS_STAND;
+}
+function charTex(name: string, pose: Pose, expr: Expr, prop?: string, variant = 0) {
+  return canvasTex(`char-${name}-${pose}-${expr}-${prop ?? ''}-${variant}`, 512, 820, (c) => {
     const s = CHARS[name];
     c.lineJoin = 'round'; c.lineCap = 'round';
-    const [lx, ly, rx, ry] = POSE_ARMS[pose];
-    // legs + sandals (stick limbs, planted)
+    const pv = POSE_VARS[pose]?.[variant % (POSE_VARS[pose]?.length ?? 1)] ?? {};
+    const [lx, ly, rx, ry] = pv.arms ?? POSE_ARMS[pose];
+    const lean = pv.lean ?? 0, hipDrop = pv.hipDrop ?? 0;
+    const headDx = pv.headDx ?? 0, headDy = pv.headDy ?? 0;
+    const eyeDx = pv.eyeDx ?? 0, eyeDy = pv.eyeDy ?? 0, elbow = pv.elbow ?? 26;
+    const hx = 256 + headDx, hy = headDy; // pusat kepala bergeser (menoleh/mendongak)
+    // legs + sandals (stick limbs, planted / stepping per variant)
+    const legs = legsFor(pose, variant);
     const legPath = () => {
       c.beginPath();
-      if (pose === 'sit') { // duduk: paha ke depan, betis turun, kaki di lantai
-        c.moveTo(222, 592); c.lineTo(158, 646); c.lineTo(168, 772);
-        c.moveTo(290, 592); c.lineTo(354, 646); c.lineTo(344, 772);
-      } else {
-        c.moveTo(216, 600); c.lineTo(196, 772); c.moveTo(296, 600); c.lineTo(316, 772);
-      }
+      const hipY = 600 + hipDrop * 0.55;
+      c.moveTo(222, hipY); c.lineTo(legs[0][0], legs[0][1]); c.lineTo(legs[0][2], legs[0][3]);
+      c.moveTo(290, hipY); c.lineTo(legs[1][0], legs[1][1]); c.lineTo(legs[1][2], legs[1][3]);
       c.stroke();
     };
     c.strokeStyle = INK; c.lineWidth = 26; legPath();
     c.strokeStyle = '#33304a'; c.lineWidth = 15; legPath();
     c.fillStyle = '#5c3d24';
-    if (pose === 'sit') {
-      c.beginPath(); c.ellipse(160, 786, 44, 15, 0, 0, 7); c.ellipse(352, 786, 44, 15, 0, 0, 7); c.fill();
-    } else {
-      c.beginPath(); c.ellipse(186, 786, 42, 15, 0, 0, 7); c.ellipse(330, 786, 42, 15, 0, 0, 7); c.fill();
-    }
+    c.beginPath();
+    c.ellipse(legs[0][2] - 8, legs[0][3] + 13, 42, 15, 0, 0, 7);
+    c.ellipse(legs[1][2] + 8, legs[1][3] + 13, 42, 15, 0, 0, 7);
+    c.fill();
+    // badan atas berputar di pinggul (lean) + turun saat merunduk (hipDrop)
+    c.save();
+    c.translate(256, 626); c.rotate(lean); c.translate(-256, -626 + hipDrop);
     // arms (sleeve + ink), drawn before body so shoulders tuck in
-    for (const [hx, hy, sx] of [[lx, ly, 176], [rx, ry, 336]] as const) {
-      const mx = (sx + hx) / 2 + (hx < 256 ? -26 : 26), my = (380 + hy) / 2 + 30;
+    for (const [hx2, hy2, sx] of [[lx, ly, 176], [rx, ry, 336]] as const) {
+      const mx = (sx + hx2) / 2 + (hx2 < 256 ? -elbow : elbow), my = (380 + hy2) / 2 + 30;
       c.strokeStyle = INK; c.lineWidth = 34;
-      c.beginPath(); c.moveTo(sx, 380); c.quadraticCurveTo(mx, my, hx, hy); c.stroke();
+      c.beginPath(); c.moveTo(sx, 380); c.quadraticCurveTo(mx, my, hx2, hy2); c.stroke();
       c.strokeStyle = s.body; c.lineWidth = 22;
-      c.beginPath(); c.moveTo(sx, 380); c.quadraticCurveTo(mx, my, hx, hy); c.stroke();
+      c.beginPath(); c.moveTo(sx, 380); c.quadraticCurveTo(mx, my, hx2, hy2); c.stroke();
       c.fillStyle = s.skin; c.strokeStyle = INK; c.lineWidth = 7;
-      c.beginPath(); c.arc(hx, hy, 21, 0, 7); c.fill(); c.stroke();
+      c.beginPath(); c.arc(hx2, hy2, 21, 0, 7); c.fill(); c.stroke();
     }
     // body costume
     c.beginPath();
@@ -132,53 +282,77 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.fillStyle = s.accent; c.beginPath(); c.moveTo(214, 336); c.lineTo(256, 392); c.lineTo(298, 336); c.quadraticCurveTo(256, 356, 214, 336); c.fill();
       c.strokeStyle = INK; c.lineWidth = 7; c.stroke();
     }
-    // head (bean)
+    if (prop === 'jemur') { // baju basah direntang di antara dua tangan, diangkat ke tali
+      const topY = Math.min(ly, ry), drop = Math.min(196, 796 - Math.max(ly, ry));
+      c.fillStyle = '#7fb3d5'; c.strokeStyle = INK; c.lineWidth = 9;
+      c.beginPath();
+      c.moveTo(lx, ly); c.quadraticCurveTo(256, topY + 26, rx, ry); // tepi atas melengkung di tali
+      c.lineTo(rx - 14, ry + drop - 30);
+      c.quadraticCurveTo(256, Math.max(ly, ry) + drop + 16, lx + 14, ly + drop - 30);
+      c.closePath(); c.fill(); c.stroke();
+      // lengan kaos menjulur ke tangan
+      c.beginPath(); c.moveTo(lx + 6, ly + 8); c.lineTo(lx - 52, ly + 66); c.lineTo(lx + 8, ly + 104); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(rx - 6, ry + 8); c.lineTo(rx + 52, ry + 66); c.lineTo(rx - 8, ry + 104); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#ffffff'; c.fillRect(196, topY + 96, 120, 24);
+      c.strokeStyle = 'rgba(36,23,38,0.45)'; c.lineWidth = 6;
+      c.beginPath(); c.moveTo(lx + 22, ly + drop - 52); c.quadraticCurveTo(256, Math.max(ly, ry) + drop - 24, rx - 22, ry + drop - 52); c.stroke();
+      // tetes air dari kelim baju basah
+      c.fillStyle = '#7fd4ff';
+      for (const dx of [-70, 0, 70]) { c.beginPath(); c.ellipse(256 + dx, Math.max(ly, ry) + drop + 26, 8, 13, 0, 0, 7); c.fill(); }
+      c.fillStyle = s.skin; c.strokeStyle = INK; c.lineWidth = 7;
+      c.beginPath(); c.arc(lx, ly, 20, 0, 7); c.arc(rx, ry, 20, 0, 7); c.fill(); c.stroke();
+    }
+    // head (bean) — bergeser mengikuti arah pandang/aksi
     if (s.kind === 'hijab') {
       c.fillStyle = s.hair; c.strokeStyle = INK; c.lineWidth = 11;
-      c.beginPath(); c.ellipse(256, 216, 140, 164, 0, 0, 7); c.fill(); c.stroke();
-      c.beginPath(); c.moveTo(130, 300); c.quadraticCurveTo(256, 420, 382, 300); c.lineTo(382, 400); c.quadraticCurveTo(256, 486, 130, 400); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = s.skin; c.beginPath(); c.ellipse(256, 206, 96, 108, 0, 0, 7); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(hx, 216 + hy, 140, 164, 0, 0, 7); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(hx - 126, 300 + hy); c.quadraticCurveTo(hx, 420 + hy, hx + 126, 300 + hy);
+      c.lineTo(hx + 126, 400 + hy); c.quadraticCurveTo(hx, 486 + hy, hx - 126, 400 + hy); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = s.skin; c.beginPath(); c.ellipse(hx, 206 + hy, 96, 108, 0, 0, 7); c.fill(); c.stroke();
     } else {
-      c.fillStyle = s.skin; c.beginPath(); c.ellipse(256, 196, 116, 130, 0, 0, 7); c.fill(); c.strokeStyle = INK; c.lineWidth = 11; c.stroke();
+      c.fillStyle = s.skin; c.beginPath(); c.ellipse(hx, 196 + hy, 116, 130, 0, 0, 7); c.fill(); c.strokeStyle = INK; c.lineWidth = 11; c.stroke();
       if (s.kind === 'hair') {
         c.fillStyle = s.hair; c.beginPath();
-        c.moveTo(142, 196); c.quadraticCurveTo(138, 66, 256, 62);
-        for (let i = 0; i < 5; i++) c.lineTo(196 + i * 34, 44 + (i % 2) * 26);
-        c.quadraticCurveTo(376, 80, 370, 196); c.quadraticCurveTo(320, 128, 256, 132); c.quadraticCurveTo(190, 128, 142, 196);
+        c.moveTo(hx - 114, 196 + hy); c.quadraticCurveTo(hx - 118, 66 + hy, hx, 62 + hy);
+        for (let i = 0; i < 5; i++) c.lineTo(hx - 60 + i * 34, 44 + hy + (i % 2) * 26);
+        c.quadraticCurveTo(hx + 120, 80 + hy, hx + 114, 196 + hy);
+        c.quadraticCurveTo(hx + 64, 128 + hy, hx, 132 + hy); c.quadraticCurveTo(hx - 66, 128 + hy, hx - 114, 196 + hy);
         c.closePath(); c.fill(); c.stroke();
       }
       if (s.kind === 'peci') {
         c.fillStyle = '#17120e'; c.strokeStyle = INK; c.lineWidth = 9;
-        c.beginPath(); c.moveTo(162, 140); c.lineTo(178, 52); c.quadraticCurveTo(256, 30, 334, 52); c.lineTo(350, 140);
-        c.quadraticCurveTo(256, 112, 162, 140); c.closePath(); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(hx - 94, 140 + hy); c.lineTo(hx - 78, 52 + hy);
+        c.quadraticCurveTo(hx, 30 + hy, hx + 78, 52 + hy); c.lineTo(hx + 94, 140 + hy);
+        c.quadraticCurveTo(hx, 112 + hy, hx - 94, 140 + hy); c.closePath(); c.fill(); c.stroke();
       }
     }
-    // face
-    const eyeY = 212, ex = 44;
+    // face — mata/mulut mengikuti arah pandang (eyeDx/eyeDy)
+    const fx = hx + eyeDx, eyeY = 212 + hy + eyeDy, ex = 44;
     c.strokeStyle = INK; c.fillStyle = INK; c.lineWidth = 9;
-    const brow = (dx: number, tilt: number) => { c.beginPath(); c.moveTo(256 + dx - 30, eyeY - 52 + tilt); c.quadraticCurveTo(256 + dx, eyeY - 66 - tilt, 256 + dx + 30, eyeY - 52 - tilt); c.stroke(); };
+    const brow = (dx: number, tilt: number) => { c.beginPath(); c.moveTo(fx + dx - 30, eyeY - 52 + tilt); c.quadraticCurveTo(fx + dx, eyeY - 66 - tilt, fx + dx + 30, eyeY - 52 - tilt); c.stroke(); };
     if (expr === 'panic') { brow(-ex, -8); brow(ex, -8); }
     else if (expr === 'stern' || expr === 'annoyed') { brow(-ex, 14); brow(ex, 14); }
     else if (expr === 'sad') { brow(-ex, -12); brow(ex, -12); }
     else { brow(-ex, 0); brow(ex, 0); }
     if (expr === 'sleepy' || expr === 'laugh') { // mata merem senang
       c.lineWidth = 9;
-      c.beginPath(); c.moveTo(256 - ex - 24, eyeY + 4); c.quadraticCurveTo(256 - ex, eyeY - 16, 256 - ex + 24, eyeY + 4);
-      c.moveTo(256 + ex - 24, eyeY + 4); c.quadraticCurveTo(256 + ex, eyeY - 16, 256 + ex + 24, eyeY + 4); c.stroke();
+      c.beginPath(); c.moveTo(fx - ex - 24, eyeY + 4); c.quadraticCurveTo(fx - ex, eyeY - 16, fx - ex + 24, eyeY + 4);
+      c.moveTo(fx + ex - 24, eyeY + 4); c.quadraticCurveTo(fx + ex, eyeY - 16, fx + ex + 24, eyeY + 4); c.stroke();
     } else {
       const r = expr === 'panic' ? 15 : 12;
-      c.beginPath(); c.arc(256 - ex, eyeY, r, 0, 7); c.arc(256 + ex, eyeY, r, 0, 7); c.fill();
+      c.beginPath(); c.arc(fx - ex, eyeY, r, 0, 7); c.arc(fx + ex, eyeY, r, 0, 7); c.fill();
     }
     c.lineWidth = 10;
-    if (expr === 'smile' || expr === 'proud') { c.beginPath(); c.arc(256, 260, 44, 0.2, Math.PI - 0.2); c.stroke(); }
-    else if (expr === 'laugh') { c.beginPath(); c.ellipse(256, 288, 40, 34, 0, 0, Math.PI); c.fillStyle = '#7a2e22'; c.fill(); c.stroke(); c.fillStyle = '#ffffff'; c.fillRect(222, 262, 68, 14); }
-    else if (expr === 'open') { c.beginPath(); c.ellipse(256, 282, 34, 42, 0, 0, 7); c.fillStyle = '#7a2e22'; c.fill(); c.stroke(); }
-    else if (expr === 'panic') { c.beginPath(); c.ellipse(256, 284, 22, 30, 0, 0, 7); c.fillStyle = '#7a2e22'; c.fill(); c.stroke(); }
-    else if (expr === 'sad') { c.beginPath(); c.arc(256, 318, 36, Math.PI + 0.4, -0.4); c.stroke(); }
-    else if (expr === 'stern' || expr === 'annoyed') { c.beginPath(); c.moveTo(222, 292); c.lineTo(290, 292); c.stroke(); }
-    else { c.beginPath(); c.arc(256, 272, 20, 0.2, Math.PI - 0.2); c.stroke(); }
+    const my = hy + eyeDy * 0.4;
+    if (expr === 'smile' || expr === 'proud') { c.beginPath(); c.arc(fx, 260 + my, 44, 0.2, Math.PI - 0.2); c.stroke(); }
+    else if (expr === 'laugh') { c.beginPath(); c.ellipse(fx, 288 + my, 40, 34, 0, 0, Math.PI); c.fillStyle = '#7a2e22'; c.fill(); c.stroke(); c.fillStyle = '#ffffff'; c.fillRect(fx - 34, 262 + my, 68, 14); }
+    else if (expr === 'open') { c.beginPath(); c.ellipse(fx, 282 + my, 34, 42, 0, 0, 7); c.fillStyle = '#7a2e22'; c.fill(); c.stroke(); }
+    else if (expr === 'panic') { c.beginPath(); c.ellipse(fx, 284 + my, 22, 30, 0, 0, 7); c.fillStyle = '#7a2e22'; c.fill(); c.stroke(); }
+    else if (expr === 'sad') { c.beginPath(); c.arc(fx, 318 + my, 36, Math.PI + 0.4, -0.4); c.stroke(); }
+    else if (expr === 'stern' || expr === 'annoyed') { c.beginPath(); c.moveTo(fx - 34, 292 + my); c.lineTo(fx + 34, 292 + my); c.stroke(); }
+    else { c.beginPath(); c.arc(fx, 272 + my, 20, 0.2, Math.PI - 0.2); c.stroke(); }
     c.fillStyle = 'rgba(240,130,110,0.4)';
-    c.beginPath(); c.ellipse(178, 262, 24, 14, 0, 0, 7); c.ellipse(334, 262, 24, 14, 0, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(fx - 78, 262 + my, 24, 14, 0, 0, 7); c.ellipse(fx + 78, 262 + my, 24, 14, 0, 0, 7); c.fill();
     // hand props — selalu kontak tangan
     if (prop === 'kuas') { // kuas cat di tangan kanan, ujung cat hitam
       c.save(); c.translate(rx, ry); c.rotate(0.55);
@@ -195,8 +369,9 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.fillStyle = '#ffffff'; c.font = '800 34px "Baloo 2", sans-serif'; c.textAlign = 'center';
       c.fillText('CAT', lx, ly + 108);
     }
-    if (prop === 'clipboard') {
-      c.save(); c.translate(rx, ry); c.rotate(0.12);
+    if (prop === 'clipboard' || prop === 'clipboardL' || prop === 'tulis') {
+      const bx = prop === 'clipboard' ? rx : lx, by = prop === 'clipboard' ? ry : ly;
+      c.save(); c.translate(bx, by); c.rotate(prop === 'clipboard' ? 0.12 : -0.1);
       c.fillStyle = '#a86a3a'; c.strokeStyle = INK; c.lineWidth = 8; rr(c, -72, -150, 144, 196, 10); c.fill(); c.stroke();
       c.fillStyle = '#fffdf4'; rr(c, -58, -132, 116, 164, 6); c.fill(); c.stroke();
       c.fillStyle = '#c9ccd6'; rr(c, -28, -164, 56, 34, 8); c.fill(); c.stroke();
@@ -205,6 +380,14 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.strokeStyle = '#c0392b'; c.lineWidth = 9;
       c.beginPath(); c.moveTo(-42, 8); c.lineTo(-14, 34); c.lineTo(44, -28); c.stroke();
       c.restore();
+      if (prop === 'tulis') { // pulpen di tangan kanan, ujung menyentuh kertas
+        c.save(); c.translate(rx, ry); c.rotate(-0.7);
+        c.fillStyle = '#c0392b'; c.strokeStyle = INK; c.lineWidth = 6; rr(c, -9, -78, 18, 86, 7); c.fill(); c.stroke();
+        c.fillStyle = '#241726'; c.beginPath(); c.moveTo(-9, 8); c.lineTo(9, 8); c.lineTo(0, 30); c.closePath(); c.fill();
+        c.restore();
+        c.fillStyle = s.skin; c.strokeStyle = INK; c.lineWidth = 7;
+        c.beginPath(); c.arc(rx, ry, 19, 0, 7); c.fill(); c.stroke();
+      }
     }
     if (prop === 'piala') { // piala emas di tangan kanan terangkat
       c.save(); c.translate(rx, ry);
@@ -227,17 +410,13 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
     }
     if (prop === 'baju') { // kaos LEBAR dipegang dua tangan di bahu, lengan+kerah jelas
       c.fillStyle = '#7fb3d5'; c.strokeStyle = INK; c.lineWidth = 9;
-      // lengan kaos menjulur ke tangan yang terangkat
       c.beginPath(); c.moveTo(176, 336); c.lineTo(lx + 8, ly + 34); c.lineTo(lx + 58, ly + 78); c.lineTo(196, 430); c.closePath(); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(336, 336); c.lineTo(rx - 8, ry + 34); c.lineTo(rx - 58, ry + 78); c.lineTo(316, 430); c.closePath(); c.fill(); c.stroke();
-      // badan kaos lebar (bukan celemek sempit)
       c.beginPath();
       c.moveTo(164, 322); c.quadraticCurveTo(256, 292, 348, 322);
       c.lineTo(362, 596); c.quadraticCurveTo(256, 622, 150, 596);
       c.closePath(); c.fill(); c.stroke();
-      // kerah leher
       c.fillStyle = '#5c94c4'; c.beginPath(); c.arc(256, 318, 46, 0.08, Math.PI - 0.08); c.closePath(); c.fill(); c.stroke();
-      // garis dada + saku + kelim bawah
       c.fillStyle = '#ffffff'; c.fillRect(158, 452, 196, 30); c.fillRect(158, 502, 196, 16);
       c.strokeStyle = INK; c.lineWidth = 6; rr(c, 292, 382, 48, 44, 8); c.stroke();
       c.strokeStyle = 'rgba(36,23,38,0.45)'; c.lineWidth = 6;
@@ -245,8 +424,10 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.fillStyle = s.skin; c.strokeStyle = INK; c.lineWidth = 7;
       c.beginPath(); c.arc(lx, ly, 20, 0, 7); c.arc(rx, ry, 20, 0, 7); c.fill(); c.stroke();
     }
-    if (prop === 'es') { // bongkahan es di tangan kanan, kontak jelas
-      c.save(); c.translate(rx, ry - 34); c.rotate(0.3);
+    if (prop === 'es') { // bongkahan es: pose present = dua tangan di bawah es besar
+      const ex2 = pose === 'present' ? 256 : rx, ey2 = pose === 'present' ? 392 : ry - 34;
+      const sc2 = pose === 'present' ? 1.35 : 1;
+      c.save(); c.translate(ex2, ey2); c.rotate(0.3); c.scale(sc2, sc2);
       c.fillStyle = '#cfeeff'; c.strokeStyle = INK; c.lineWidth = 8;
       c.beginPath(); c.moveTo(-46, 30); c.lineTo(-30, -42); c.lineTo(28, -56); c.lineTo(52, 6); c.lineTo(30, 46); c.lineTo(-22, 50); c.closePath(); c.fill(); c.stroke();
       c.strokeStyle = '#7fb3d5'; c.lineWidth = 7;
@@ -255,6 +436,7 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.restore();
       c.fillStyle = s.skin; c.strokeStyle = INK; c.lineWidth = 7;
       c.beginPath(); c.arc(rx, ry, 20, 0, 7); c.fill(); c.stroke();
+      if (pose === 'present') { c.beginPath(); c.arc(lx, ly, 20, 0, 7); c.fill(); c.stroke(); }
     }
     if (prop === 'keranjang') { // keranjang cucian di tangan kiri
       c.strokeStyle = INK; c.lineWidth = 8;
@@ -266,7 +448,7 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.strokeStyle = 'rgba(36,23,38,0.55)'; c.lineWidth = 6;
       for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(lx + i * 24, ly + 48); c.lineTo(lx + i * 19, ly + 140); c.stroke(); }
     }
-
+    c.restore(); // lean/hipDrop
   });
 }
 
@@ -512,8 +694,20 @@ function signBoard(g: THREE.Group, x: number, z: number, w: number, tex: THREE.T
 
 
 // ---------- aktor & adegan ----------
-type Actor = {char: string; x: number; z: number; y?: number; s?: number; pose: Pose; expr: Expr; prop?: string; bounce?: boolean; phase?: number; flip?: boolean};
-const A = (char: string, x: number, z: number, pose: Pose, expr: Expr, extra: Partial<Actor> = {}): Actor => ({char, x, z, pose, expr, ...extra});
+// Mesin aksi per aktor: daftar segmen cerita (frame lokal adegan).
+// Tiap segmen = satu aksi terbaca (jemur, kaget mundur, tutup kepala,
+// jalan/lari berpindah nyata, nunduk memungut, menunjuk langit, duduk
+// menoleh, mengintip, menunjukkan es, geleng). Varian pose berganti
+// mengikuti fase aksi (langkah kaki/tangan), bukan bounce ritmis.
+type Seg = {
+  until: number; pose: Pose; expr?: Expr; prop?: string;
+  to?: [number, number]; // posisi akhir segmen (x,z) — berpindah nyata
+  cycle?: number; vars?: number[]; progVars?: boolean; // fase varian
+  flip?: boolean; y?: number; hop?: number; // hop = lompat kaget sekali
+};
+type Actor = {char: string; x: number; z: number; y?: number; s?: number; expr: Expr; segs: Seg[]};
+const A = (char: string, x: number, z: number, s: number, expr: Expr, segs: Seg[], y = 0): Actor =>
+  ({char, x, z, s, expr, segs, y});
 type Scene = {
   word: number; camA: V3; camB: V3; lookA: V3; lookB: V3; fov: number; roll: number;
   sky: [string, string, string]; fog: string; mode: string; actors: Actor[];
@@ -524,109 +718,225 @@ const BADAI: [string, string, string] = ['#2c3550', '#54627e', '#93a3b8'];
 const CERAH: [string, string, string] = ['#4a90d9', '#9fd0ee', '#ffe6bc'];
 const AWAN: [string, string, string] = ['#5468a8', '#93a8cc', '#e8f0f8'];
 const SORE: [string, string, string] = ['#5468b0', '#e89a5c', '#ffd9a0'];
+void SIANG;
 
 const SCENES: Scene[] = [
-  { // 1 HOOK halaman jemuran: es SUDAH jatuh frame pertama, Sinta pegang baju
+  { // 1 HOOK: Sinta jemur baju -> es jatuh -> kaget mundur -> tutup kepala -> mendongak
     word: 0, camA: [0.25, 1.42, 3.7], camB: [0.02, 1.38, 3.42], lookA: [-0.1, 1.36, -0.8], lookB: [-0.14, 1.34, -0.75], fov: 72, roll: -0.02,
     sky: MENDUNG, fog: '#a8b4c4', mode: 'hook',
-    actors: [A('sinta', -0.55, -0.15, 'handsup', 'panic', {s: 1.14, prop: 'baju'}),
-      A('anak', 1.75, -2.9, 'handsup', 'open', {s: 0.85, bounce: true, phase: 0.8})],
+    actors: [
+      A('sinta', -0.55, -0.15, 1.14, 'smile', [
+        {until: 22, pose: 'hang', expr: 'smile', prop: 'jemur', cycle: 8, vars: [0, 1, 0, 2]},
+        {until: 34, pose: 'reach', expr: 'open', cycle: 9, vars: [0, 1]},
+        {until: 46, pose: 'startle', expr: 'panic', to: [-0.88, -0.05], vars: [1], hop: 0.07},
+        {until: 70, pose: 'cover', expr: 'panic', cycle: 14, vars: [0, 1]},
+        {until: 96, pose: 'lookUp', expr: 'open', cycle: 13, vars: [0, 1]},
+      ]),
+      A('anak', 1.75, -2.9, 0.85, 'smile', [
+        {until: 30, pose: 'pointSky', expr: 'open', cycle: 12, vars: [0, 2]},
+        {until: 42, pose: 'startle', expr: 'panic', vars: [1], hop: 0.06},
+        {until: 96, pose: 'coverWalk', expr: 'panic', to: [0.85, -2.55], cycle: 5, vars: [0, 0, 1, 1]},
+      ]),
+    ],
   },
-  { // 2 atap bunyi kayak ditubruk meteor: close atap genting, es memantul
+  { // 2 atap bunyi kayak ditaburi kerikil: mendongak -> tutup telinga -> kaget -> merunduk
     word: 8, camA: [-0.7, 3.3, 3.35], camB: [-0.35, 3.16, 3.1], lookA: [0.1, 2.82, -1.4], lookB: [0.05, 2.77, -1.35], fov: 70, roll: 0.02,
     sky: BADAI, fog: '#8a9ab0', mode: 'atap',
-    actors: [A('sinta', -1.02, -0.42, 'handsup', 'panic', {s: 0.97})],
+    actors: [A('sinta', -0.8, -0.85, 0.97, 'open', [
+      {until: 30, pose: 'lookUp', expr: 'open', cycle: 12, vars: [0, 1]},
+      {until: 62, pose: 'cover', expr: 'panic', cycle: 13, vars: [1, 0]},
+      {until: 74, pose: 'startle', expr: 'panic', to: [-1.02, -0.7], vars: [1], hop: 0.06},
+      {until: 94, pose: 'duck', expr: 'panic', vars: [0], progVars: true},
+    ])],
   },
-  { // 3 bukan hujan biasa, es dari langit: jalan Malang
+  { // 3 bukan hujan biasa, es dari langit: jalan Malang, tetangga & ibu lari berteduh
     word: 14, camA: [0.9, 1.5, 4.3], camB: [0.45, 1.45, 4.0], lookA: [-0.15, 1.3, -1.0], lookB: [-0.2, 1.28, -0.95], fov: 72, roll: -0.018,
     sky: BADAI, fog: '#8a9ab0', mode: 'jalan',
-    actors: [A('sinta', -0.75, -0.1, 'point', 'open', {s: 1.1}),
-      A('tetangga', 0.88, -0.55, 'handsup', 'panic', {s: 1.02, bounce: true}),
-      A('ibu2', 1.72, -2.45, 'wave', 'open', {s: 0.92})],
+    actors: [
+      A('sinta', -0.75, -0.1, 1.1, 'open', [
+        {until: 48, pose: 'pointSky', expr: 'open', to: [-0.45, -0.15], cycle: 12, vars: [0, 1, 2, 1]},
+        {until: 99, pose: 'coverWalk', expr: 'panic', to: [-1.15, -0.35], cycle: 5, vars: [0, 0, 1, 1]},
+      ]),
+      A('tetangga', 0.88, -0.55, 1.02, 'open', [
+        {until: 14, pose: 'startle', expr: 'panic', vars: [1], hop: 0.06},
+        {until: 68, pose: 'coverWalk', expr: 'panic', to: [1.55, -1.5], cycle: 5, vars: [0, 0, 1, 1]},
+        {until: 99, pose: 'duck', expr: 'panic', vars: [0, 1], progVars: true},
+      ]),
+      A('ibu2', 1.72, -2.45, 0.92, 'open', [
+        {until: 18, pose: 'lookUp', expr: 'open', vars: [0]},
+        {until: 72, pose: 'coverWalk', expr: 'panic', to: [0.75, -2.6], cycle: 5, vars: [1, 1, 0, 0]},
+        {until: 99, pose: 'peek', expr: 'open', flip: true, cycle: 14, vars: [0, 1]},
+      ]),
+    ],
   },
-  { // 4 kok bisa di Malang: close-up Sinta pegang es, tanda tanya
+  { // 4 kok bisa kota tropis kehujanan es: menunjukkan es -> menunjuk langit sambil pegang es
     word: 21, camA: [0.35, 1.55, 3.15], camB: [0.12, 1.5, 2.9], lookA: [-0.25, 1.42, -0.6], lookB: [-0.28, 1.4, -0.55], fov: 68, roll: 0.02,
     sky: MENDUNG, fog: '#a8b4c4', mode: 'kokbisa',
-    actors: [A('sinta', -0.55, -0.05, 'point', 'open', {s: 1.22, prop: 'es'})],
+    actors: [A('sinta', -0.55, -0.05, 1.22, 'open', [
+      {until: 34, pose: 'present', expr: 'open', prop: 'es', cycle: 12, vars: [0, 1]},
+      {until: 68, pose: 'pointSky', expr: 'open', prop: 'es', cycle: 12, vars: [0, 1, 2]},
+    ])],
   },
-  { // 5 sialnya jemuran setengah kering: jemuran basah kena es
+  { // 5 sialnya jemuran setengah kering: menarik jemuran -> memungut -> membawa keranjang pergi
     word: 27, camA: [-0.85, 1.6, 3.9], camB: [-0.45, 1.52, 3.62], lookA: [0.05, 1.35, -0.9], lookB: [0.0, 1.32, -0.85], fov: 71, roll: -0.02,
     sky: BADAI, fog: '#8a9ab0', mode: 'jemuran',
-    actors: [A('sinta', -0.95, 0.15, 'hold', 'sad', {s: 1.1, prop: 'keranjang'})],
+    actors: [A('sinta', -0.95, 0.15, 1.1, 'sad', [
+      {until: 32, pose: 'pull', expr: 'sad', prop: 'jemur', cycle: 9, vars: [0, 1, 0, 1]},
+      {until: 56, pose: 'bow', expr: 'sad', prop: 'jemur', vars: [0, 1, 2, 1], progVars: true},
+      {until: 84, pose: 'carryWalk', expr: 'sad', prop: 'keranjang', to: [-0.1, -0.25], cycle: 5, vars: [0, 1, 0, 1]},
+    ])],
   },
-  { // 6 angin kencang pohon tumbang (menjauhi Sinta)
+  { // 6 angin kencang pohon tumbang: Sinta & tetangga lari menjauh lalu merunduk
     word: 32, camA: [0.75, 1.65, 4.45], camB: [0.35, 1.58, 4.15], lookA: [-0.2, 1.45, -1.1], lookB: [-0.25, 1.42, -1.05], fov: 73, roll: 0.022,
     sky: BADAI, fog: '#8494ac', mode: 'pohon',
-    actors: [A('sinta', 0.85, 0.05, 'handsup', 'panic', {s: 1.08}),
-      A('tetangga', 1.85, -1.6, 'wave', 'panic', {s: 0.98, bounce: true})],
+    actors: [
+      A('sinta', 0.85, 0.05, 1.08, 'panic', [
+        {until: 20, pose: 'startle', expr: 'panic', vars: [0, 1], progVars: true},
+        {until: 54, pose: 'run', expr: 'panic', to: [1.28, -0.2], cycle: 4, vars: [0, 1, 2, 3]},
+        {until: 84, pose: 'duck', expr: 'panic', vars: [0, 1], progVars: true},
+      ]),
+      A('tetangga', 1.85, -1.6, 0.98, 'open', [
+        {until: 24, pose: 'point', expr: 'panic', flip: true},
+        {until: 58, pose: 'coverWalk', expr: 'panic', to: [2.2, -1.3], cycle: 5, vars: [0, 0, 1, 1]},
+        {until: 84, pose: 'cover', expr: 'panic', cycle: 13, vars: [0, 1]},
+      ]),
+    ],
   },
-  { // 7 untungnya sebentar 10 menit berhenti: cerah lagi
+  { // 7 untungnya sebentar, berhenti: keluar memeriksa -> mendongak -> memungut es -> menunjukkan
     word: 37, camA: [-0.6, 1.5, 4.1], camB: [-0.25, 1.45, 3.82], lookA: [0.0, 1.32, -0.9], lookB: [-0.04, 1.3, -0.85], fov: 71, roll: -0.016,
     sky: CERAH, fog: '#cfe4d8', mode: 'berhenti',
-    actors: [A('sinta', -0.7, -0.05, 'thumbs', 'smile', {s: 1.12}),
-      A('anak', 1.55, -2.4, 'wave', 'laugh', {s: 0.88, bounce: true, phase: 1.2})],
+    actors: [
+      A('sinta', -1.55, -0.35, 1.12, 'open', [
+        {until: 40, pose: 'walk', expr: 'open', to: [-0.7, -0.05], cycle: 5, vars: [0, 1, 2, 3]},
+        {until: 70, pose: 'lookUp', expr: 'smile', cycle: 13, vars: [0, 1]},
+        {until: 100, pose: 'bow', expr: 'smile', vars: [0, 1, 2, 1], progVars: true},
+        {until: 125, pose: 'present', expr: 'smile', prop: 'es', cycle: 12, vars: [0, 1]},
+      ]),
+      A('anak', 1.55, -2.4, 0.88, 'open', [
+        {until: 14, pose: 'peek', expr: 'open', flip: true, vars: [0]},
+        {until: 52, pose: 'walk', expr: 'smile', to: [1.0, -2.05], cycle: 5, vars: [0, 1, 2, 3]},
+        {until: 88, pose: 'bow', expr: 'smile', vars: [0, 1, 2, 1], progVars: true},
+        {until: 125, pose: 'present', expr: 'laugh', prop: 'es', cycle: 11, vars: [1, 0]},
+      ]),
+    ],
   },
-  { // 8 kenapa es tidak mencair di jalan: top-down aspal
+  { // 8 kenapa es tidak mencair di jalan: nunduk memeriksa es -> menunjukkan -> menunjuk genangan
     word: 45, camA: [0.15, 3.9, 2.6], camB: [-0.1, 3.7, 2.4], lookA: [-0.15, 0.55, -0.9], lookB: [-0.2, 0.5, -0.85], fov: 70, roll: -0.02,
     sky: CERAH, fog: '#c4dcf0', mode: 'aspal',
-    actors: [A('sinta', -0.85, 0.45, 'point', 'open', {s: 1.05, prop: 'es'})],
+    actors: [A('sinta', -0.85, 0.45, 1.05, 'open', [
+      {until: 38, pose: 'bow', expr: 'open', to: [-0.55, 0.1], vars: [0, 1, 2, 2], progVars: true},
+      {until: 58, pose: 'present', expr: 'open', prop: 'es', cycle: 11, vars: [0, 1]},
+      {until: 79, pose: 'pointDown', expr: 'open', prop: 'es'},
+    ])],
   },
-  { // 9 kata BMKG biangnya cumulonimbus: awan raksasa, Sinta menunjuk
+  { // 9 kata BMKG biangnya cumulonimbus: menunjuk awan, petugas mencatat lalu ikut menunjuk
     word: 52, camA: [0.5, 1.35, 4.6], camB: [0.15, 1.3, 4.3], lookA: [-0.15, 1.85, -1.6], lookB: [-0.2, 1.8, -1.55], fov: 74, roll: 0.018,
     sky: BADAI, fog: '#7e8ea8', mode: 'cumulonimbus',
-    actors: [A('sinta', -0.95, 0.25, 'point', 'open', {s: 1.08}),
-      A('petugas', 1.15, -0.5, 'hold', 'stern', {s: 1.0, prop: 'clipboard'})],
+    actors: [
+      A('sinta', -0.95, 0.25, 1.08, 'open', [
+        {until: 58, pose: 'pointSky', expr: 'open', cycle: 13, vars: [0, 1, 2, 1]},
+        {until: 94, pose: 'walk', expr: 'open', to: [-0.3, -0.05], cycle: 5, vars: [0, 1, 2, 3]},
+        {until: 130, pose: 'pointSky', expr: 'open', cycle: 13, vars: [2, 1, 0]},
+      ]),
+      A('petugas', 1.15, -0.5, 1.0, 'stern', [
+        {until: 68, pose: 'write', expr: 'stern', prop: 'tulis', cycle: 6, vars: [0, 1, 2, 1]},
+        {until: 104, pose: 'pointSky', expr: 'open', prop: 'clipboardL', cycle: 13, vars: [0, 1]},
+        {until: 130, pose: 'write', expr: 'stern', prop: 'tulis', cycle: 6, vars: [1, 2, 0]},
+      ]),
+    ],
   },
-  { // 10 di puncaknya suhu di bawah 0: dalam awan, termometer
+  { // 10 di puncaknya suhu di bawah 0: kedinginan memeluk diri -> menunjuk termometer
     word: 60, camA: [0.3, 1.7, 3.8], camB: [0.0, 1.64, 3.52], lookA: [-0.15, 1.6, -0.9], lookB: [-0.18, 1.58, -0.85], fov: 70, roll: -0.02,
     sky: AWAN, fog: '#b8c8dc', mode: 'puncak',
-    actors: [A('sinta', -0.8, 0.05, 'shrug', 'panic', {s: 1.1})],
+    actors: [A('sinta', -0.8, 0.05, 1.1, 'panic', [
+      {until: 46, pose: 'hug', expr: 'panic', cycle: 7, vars: [0, 1]},
+      {until: 93, pose: 'point', expr: 'open', cycle: 14, vars: [0]},
+    ])],
   },
-  { // 11 butiran air terangkat membeku membesar: arus naik
+  { // 11 butiran air terangkat membeku membesar: tangan mengikuti butiran naik
     word: 67, camA: [-0.55, 1.75, 4.15], camB: [-0.2, 1.68, 3.88], lookA: [0.1, 1.7, -1.0], lookB: [0.05, 1.68, -0.95], fov: 72, roll: 0.02,
     sky: AWAN, fog: '#aec0d4', mode: 'arusnaik',
-    actors: [A('sinta', -0.92, 0.2, 'point', 'open', {s: 1.06})],
+    actors: [A('sinta', -0.92, 0.2, 1.06, 'open', [
+      {until: 68, pose: 'pointSky', expr: 'open', to: [-0.62, 0.05], vars: [2, 0, 1, 1], progVars: true},
+      {until: 115, pose: 'reach', expr: 'open', cycle: 12, vars: [0, 1]},
+    ])],
   },
-  { // 12 jatuh didorong angin turun kencang
+  { // 12 jatuh didorong angin turun kencang: melawan angin sambil tutup kepala -> merunduk
     word: 75, camA: [0.65, 2.2, 4.2], camB: [0.3, 2.05, 3.92], lookA: [-0.2, 1.55, -1.1], lookB: [-0.25, 1.5, -1.05], fov: 72, roll: -0.022,
     sky: BADAI, fog: '#8494ac', mode: 'anginturun',
-    actors: [A('sinta', 0.95, 0.3, 'handsup', 'panic', {s: 1.04})],
+    actors: [A('sinta', 0.95, 0.3, 1.04, 'panic', [
+      {until: 48, pose: 'coverWalk', expr: 'panic', to: [0.4, 0.05], cycle: 6, vars: [0, 0, 1, 1]},
+      {until: 72, pose: 'duck', expr: 'panic', vars: [0, 1], progVars: true},
+    ])],
   },
-  { // 13 bayangkan lift menuju freezer
+  { // 13 bayangkan lift menuju freezer (Sinta di kabin, lihat liftSet)
     word: 80, camA: [0.4, 2.0, 4.85], camB: [0.1, 1.94, 4.55], lookA: [-0.15, 2.1, -1.0], lookB: [-0.18, 2.07, -0.95], fov: 72, roll: 0.016,
     sky: AWAN, fog: '#b8c8dc', mode: 'liftnaik',
     actors: [],
   },
-  { // 14 air naik dibekukan, lift turun ngebut
+  { // 14 air naik dibekukan, lift turun ngebut (Sinta berpegangan di kabin)
     word: 84, camA: [-0.45, 2.05, 4.8], camB: [-0.15, 1.98, 4.5], lookA: [0.05, 2.05, -1.0], lookB: [0.0, 2.02, -0.95], fov: 72, roll: -0.02,
     sky: AWAN, fog: '#aec0d4', mode: 'liftturun',
     actors: [],
   },
-  { // 15 jatuhnya cepat sampai tanah sebelum jadi air: POV es jatuh
+  { // 15 jatuhnya cepat: mendongak -> kaget mundur saat es mendarat -> merunduk -> kaget lagi
     word: 93, camA: [0.55, 2.6, 3.9], camB: [0.2, 2.3, 3.62], lookA: [-0.25, 1.2, -0.9], lookB: [-0.3, 1.1, -0.85], fov: 71, roll: 0.02,
     sky: MENDUNG, fog: '#a8b4c4', mode: 'jatuhcepat',
-    actors: [A('sinta', 0.82, 0.15, 'handsup', 'panic', {s: 1.06})],
+    actors: [A('sinta', 0.82, 0.15, 1.06, 'open', [
+      {until: 46, pose: 'lookUp', expr: 'open', cycle: 12, vars: [0, 1]},
+      {until: 62, pose: 'startle', expr: 'panic', to: [0.98, 0.0], vars: [1], hop: 0.07},
+      {until: 98, pose: 'duck', expr: 'panic', vars: [0, 1, 0], progVars: true},
+      {until: 124, pose: 'lookUp', expr: 'panic', cycle: 12, vars: [0, 1]},
+      {until: 140, pose: 'startle', expr: 'panic', to: [1.05, -0.1], vars: [1], hop: 0.06},
+      {until: 152, pose: 'cover', expr: 'panic', vars: [0]},
+    ])],
   },
-  { // 16 bukan salju, pohon tumbang gara-gara angin
+  { // 16 bukan salju, pohon tumbang gara-gara angin: geleng -> menunjuk pohon -> jalan memeriksa
     word: 104, camA: [-0.5, 1.6, 4.4], camB: [-0.15, 1.54, 4.1], lookA: [0.05, 1.5, -1.1], lookB: [0.0, 1.48, -1.05], fov: 73, roll: -0.018,
     sky: MENDUNG, fog: '#9fb0c2', mode: 'bukansalju',
-    actors: [A('sinta', -0.35, 0.2, 'point', 'stern', {s: 1.1})],
+    actors: [A('sinta', -0.35, 0.2, 1.1, 'stern', [
+      {until: 54, pose: 'shake', expr: 'stern', cycle: 8, vars: [0, 1, 2, 1]},
+      {until: 112, pose: 'point', expr: 'stern', cycle: 15, vars: [0]},
+      {until: 150, pose: 'walk', expr: 'open', to: [0.5, -0.15], cycle: 5, vars: [0, 1, 2, 3]},
+      {until: 184, pose: 'bow', expr: 'open', vars: [0, 1, 2, 1], progVars: true},
+    ])],
   },
-  { // 17 Sinta menunggu di dalam sampai bunyinya berhenti: interior
+  { // 17 Sinta menunggu di dalam: duduk menoleh jendela -> tutup telinga -> menoleh lagi
     word: 117, camA: [0.35, 1.55, 3.85], camB: [0.05, 1.5, 3.58], lookA: [-0.15, 1.35, -0.9], lookB: [-0.18, 1.33, -0.85], fov: 70, roll: 0.014,
     sky: SORE, fog: '#d8b490', mode: 'dalam',
-    actors: [A('sinta', -0.85, -1.12, 'sit', 'sleepy', {s: 1.08, y: 0.34})],
+    actors: [A('sinta', -0.85, -1.12, 1.08, 'sleepy', [
+      {until: 30, pose: 'sitWait', expr: 'sleepy', cycle: 15, vars: [0, 1, 2, 1]},
+      {until: 50, pose: 'sitCover', expr: 'panic', cycle: 11, vars: [0, 1]},
+      {until: 76, pose: 'sitWait', expr: 'open', cycle: 13, vars: [2, 1, 2]},
+    ], 0.22)],
   },
-  { // 18 yang jatuh bukan salju tapi es dari freezer langit
+  { // 18 yang jatuh es dari freezer langit: menunjukkan es -> menunjuk freezer -> anak memungut
     word: 124, camA: [0.6, 1.5, 4.35], camB: [0.25, 1.45, 4.05], lookA: [-0.15, 1.75, -1.2], lookB: [-0.2, 1.7, -1.15], fov: 73, roll: -0.02,
     sky: SORE, fog: '#e0bc94', mode: 'freezerlangit',
-    actors: [A('sinta', -0.85, 0.15, 'point', 'proud', {s: 1.1, prop: 'es'}),
-      A('anak', 1.7, -2.5, 'handsup', 'laugh', {s: 0.88, bounce: true})],
+    actors: [
+      A('sinta', -0.85, 0.15, 1.1, 'proud', [
+        {until: 48, pose: 'present', expr: 'proud', prop: 'es', cycle: 12, vars: [0, 1]},
+        {until: 98, pose: 'pointSky', expr: 'proud', prop: 'es', cycle: 13, vars: [0, 1, 2]},
+        {until: 134, pose: 'present', expr: 'smile', prop: 'es', cycle: 12, vars: [1, 0]},
+      ]),
+      A('anak', 1.7, -2.5, 0.88, 'open', [
+        {until: 44, pose: 'pointSky', expr: 'open', flip: true, cycle: 12, vars: [0, 2]},
+        {until: 88, pose: 'walk', expr: 'smile', to: [1.1, -2.1], cycle: 5, vars: [0, 1, 2, 3]},
+        {until: 114, pose: 'bow', expr: 'smile', vars: [0, 1, 2], progVars: true},
+        {until: 134, pose: 'present', expr: 'laugh', prop: 'es', vars: [0]},
+      ]),
+    ],
   },
-  { // 19 penutup: intip jendela atau sembunyi di kamar?
+  { // 19 penutup: mengintip jendela -> kaget -> lari -> sembunyi di balik sofa
     word: 135, camA: [-0.35, 1.55, 3.9], camB: [-0.05, 1.5, 3.62], lookA: [0.05, 1.4, -0.9], lookB: [0.0, 1.38, -0.85], fov: 70, roll: 0.018,
     sky: SORE, fog: '#d8b490', mode: 'penutup',
-    actors: [A('sinta', 0.45, -0.55, 'think', 'open', {s: 1.14})],
+    actors: [A('sinta', 0.08, -1.85, 1.14, 'open', [
+      {until: 54, pose: 'peek', expr: 'open', flip: true, cycle: 16, vars: [0, 1, 0]},
+      {until: 72, pose: 'startle', expr: 'panic', to: [0.18, -1.4], vars: [1], hop: 0.06},
+      {until: 112, pose: 'run', expr: 'panic', to: [0.3, -0.8], cycle: 4, vars: [0, 1, 2, 3]},
+      {until: 130, pose: 'walk', expr: 'panic', to: [0.28, -1.95], cycle: 5, vars: [0, 1, 2, 3]},
+      {until: 165, pose: 'duck', expr: 'panic', vars: [1, 0, 1], progVars: true},
+    ])],
   },
 ];
 export const SCENE_STARTS = SCENES.map((s) => Math.round(WORDS[s.word].s * FPS));
@@ -877,11 +1187,19 @@ function liftSet(g: THREE.Group, frame: number, local: number, total: number, mo
   }
   // Sinta di dalam kabin, kaki tepat di lantai kabin
   const h = 1.78 * 1.06;
-  const card = plane(g, [cx + 0.08, 0.28 + ly + 0.12 + h / 2 + Math.abs(Math.sin(frame * 0.14)) * 0.03, cz + 0.18],
-    h * 0.625, h, charTex('sinta', mode === 'liftnaik' ? 'point' : 'handsup', mode === 'liftnaik' ? 'open' : 'panic'));
+  // aksi di kabin: naik = menunjuk freezer di atas; turun ngebut =
+  // berpegangan dua sisi kabin, lutut menekuk, lalu merunduk saat mendarat.
+  // Kaki tepat di lantai kabin (tanpa bounce).
+  const lp = clamp01(local / Math.max(1, total));
+  const liftPose: Pose = mode === 'liftnaik' ? (lp < 0.72 ? 'pointSky' : 'reach')
+    : lp > 0.78 ? 'duck' : 'grip';
+  const liftVar = mode === 'liftnaik' ? Math.min(2, Math.floor(lp * 3))
+    : Math.floor(local / 9) % 2;
+  const card = plane(g, [cx + 0.08, 0.28 + ly + 0.12 + h / 2, cz + 0.18],
+    h * 0.625, h, charTex('sinta', liftPose, mode === 'liftnaik' ? 'open' : 'panic', undefined, liftVar));
   card.rotation.order = 'YXZ';
   card.rotation.y = Math.atan2(camPos.x - cx, camPos.z - cz);
-  card.rotation.z = Math.sin(frame * 0.14) * 0.03;
+  card.rotation.z = 0;
   // tanah jauh di bawah + rumah kecil (skala ketinggian terbaca)
   house(g, 2.9, -3.6, 3.4, '#f0e0c0', '#8e4a3a', -0.2);
   mangoTree(g, -3.3, -2.9, 0.95); bananaTree(g, 3.8, -2.4, 0.85);
@@ -1217,27 +1535,50 @@ function buildScene(idx: number, frame: number, camPos: THREE.Vector3) {
     iceOnGround(g, 28, -2.5, 2.5, -2.1, 0.9);
     fgCorners(g, 18);
   }
-  // aktor bean-head (billboard, kaki menapak, bayangan kontak)
+  // aktor bean-head: mesin aksi per segmen cerita (tanpa bounce/joget).
+  // Posisi berpindah nyata saat jalan/lari/mundur, bayangan mengikuti,
+  // kaki varian langkah menapak, transisi antar aksi potong bersih.
   for (const a of sc.actors) {
     const h = 1.78 * (a.s ?? 1);
-    const ph = a.phase ?? 0;
-    let dx = 0, bounce = 0, tilt = 0;
-    if (a.pose === 'handsup') { bounce = Math.abs(Math.sin(frame * 0.26 + ph)) * 0.07; tilt = Math.sin(frame * 0.26 + ph) * 0.045; }
-    else if (a.bounce || a.pose === 'laugh') { bounce = Math.abs(Math.sin(frame * 0.32 + ph)) * 0.11; tilt = Math.sin(frame * 0.32 + ph) * 0.05; }
-    else if (a.pose === 'point') { bounce = Math.abs(Math.sin(frame * 0.18 + ph)) * 0.045; tilt = Math.sin(frame * 0.18 + ph) * 0.04; }
-    else if (a.pose === 'wave') { tilt = Math.sin(frame * 0.2 + ph) * 0.045; bounce = Math.abs(Math.sin(frame * 0.1 + ph)) * 0.03; }
-    else if (a.pose === 'sit') { bounce = Math.sin(frame * 0.05 + ph) * 0.015; tilt = Math.sin(frame * 0.045 + ph) * 0.02; }
-    else if (a.pose === 'shrug' || a.pose === 'think') { bounce = Math.abs(Math.sin(frame * 0.14 + ph)) * 0.05; tilt = Math.sin(frame * 0.14 + ph) * 0.04; }
-    else { bounce = Math.sin(frame * 0.06 + ph) * 0.018; tilt = Math.sin(frame * 0.05 + ph) * 0.015; }
-    if (a.pose === 'hold' && a.prop === 'keranjang') dx = Math.sin(frame * 0.16) * 0.05;
-    const baseY = a.y ?? 0;
-    if (baseY === 0) shadowBlob(g, a.x + dx, a.z, 0.42 * (a.s ?? 1));
-    const card = plane(g, [a.x + dx, baseY + h / 2 + bounce, a.z], h * 0.625, h,
-      charTex(a.char, a.pose, a.expr, a.prop));
-    card.rotation.order = 'YXZ';
-    card.rotation.y = Math.atan2(camPos.x - a.x, camPos.z - a.z);
-    card.rotation.z = tilt;
-    if (a.flip) card.scale.x = -1;
+    let segStart = 0, fromX = a.x, fromZ = a.z, prev: Seg | null = null;
+    let seg: Seg = a.segs[a.segs.length - 1];
+    for (const sg of a.segs) {
+      if (local < sg.until) { seg = sg; break; }
+      segStart = sg.until; prev = sg;
+      if (sg.to) { fromX = sg.to[0]; fromZ = sg.to[1]; }
+    }
+    const segLen = Math.max(1, seg.until - segStart);
+    const p = clamp01((local - segStart) / segLen);
+    const moving = !!seg.to && (Math.abs(seg.to[0] - fromX) > 0.01 || Math.abs(seg.to[1] - fromZ) > 0.01);
+    // jalan/lari: kecepatan tetap agar langkah tak meluncur; aksi lain ease
+    const pe = seg.cycle && moving ? p : smooth(p);
+    const x = seg.to ? lerp(fromX, seg.to[0], pe) : fromX;
+    const z = seg.to ? lerp(fromZ, seg.to[1], pe) : fromZ;
+    const vars = seg.vars ?? [0];
+    const variant = seg.progVars
+      ? vars[Math.min(vars.length - 1, Math.floor(p * vars.length))]
+      : seg.cycle ? vars[Math.floor((local - segStart) / seg.cycle) % vars.length] : vars[0];
+    const hopY = seg.hop ? Math.sin(p * Math.PI) * seg.hop : 0;
+    // bob langkah sangat kecil, terikat fase kaki (bukan joget)
+    const stepBob = (seg.pose === 'walk' || seg.pose === 'run' || seg.pose === 'carryWalk' || seg.pose === 'coverWalk')
+      ? Math.abs(Math.sin((local - segStart) / (seg.cycle ?? 5) * Math.PI)) * 0.018 : 0;
+    const baseY = seg.y ?? a.y ?? 0;
+    if (baseY === 0) shadowBlob(g, x, z, 0.42 * (a.s ?? 1) * (1 - hopY * 1.2));
+    const flip = seg.flip ?? (moving && seg.to![0] < fromX - 0.05 &&
+      (seg.pose === 'walk' || seg.pose === 'run' || seg.pose === 'coverWalk' || seg.pose === 'carryWalk'));
+    const drawCard = (pose: Pose, expr: Expr, prop: string | undefined, varnt: number, opacity: number) => {
+      const card = plane(g, [x, baseY + h / 2 + hopY + stepBob, z], h * 0.625, h,
+        charTex(a.char, pose, expr, prop, varnt), [0, 0, 0], opacity);
+      card.rotation.order = 'YXZ';
+      card.rotation.y = Math.atan2(camPos.x - x, camPos.z - z);
+      // napas mikro hanya untuk diam/duduk menunggu; aksi lain tegak
+      card.rotation.z = (pose === 'stand' || pose === 'sitWait')
+        ? Math.sin(local * 0.04) * 0.008 : 0;
+      if (flip) card.scale.x = -1;
+      return card;
+    };
+    void prev;
+    drawCard(seg.pose, seg.expr ?? a.expr, seg.prop, variant, 1);
   }
   for (let i = 0; i < 4; i++) {
     const sx = -1.05 + ((i * 61 + idx * 37) % 21) / 10, sz = 0.55 - (i % 2) * 0.4;
