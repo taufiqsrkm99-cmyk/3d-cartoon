@@ -40,7 +40,13 @@ function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 
 // ---------- characters (bean-head cards, costumed, acting) ----------
 type Expr = 'smile' | 'open' | 'laugh' | 'panic' | 'stern' | 'sad' | 'sleepy' | 'annoyed' | 'proud';
-type Pose = 'stand' | 'wave' | 'handsup' | 'hold' | 'paint' | 'laugh' | 'point' | 'think' | 'shrug' | 'thumbs' | 'sit';
+type Pose = 'stand' | 'wave' | 'handsup' | 'hold' | 'paint' | 'laugh' | 'point' | 'think' | 'shrug' | 'thumbs' | 'sit'
+  // pose AKSI CERITA (2026-12-14, arahan bubub: bukan joget/bounce) — tangan,
+  // kaki, nunduk kepala semua beda per aksi, terbaca di still:
+  | 'walkA' | 'walkB' | 'walkWaveA' | 'walkWaveB' | 'walkSwatA' | 'walkSwatB'
+  | 'sadWalkA' | 'sadWalkB' | 'bow' | 'inspect' | 'reach' | 'cover' | 'swat' | 'swatLow'
+  | 'count' | 'note' | 'install' | 'laughPoint' | 'celebrate' | 'present' | 'presentL'
+  | 'sadBow' | 'waveAsk' | 'waveAskB' | 'inspectDeep' | 'inspectPat' | 'presentDown';
 type CharSpec = {skin: string; body: string; accent: string; hair: string; kind: 'hair' | 'hijab' | 'peci'; pattern?: 'dots' | 'stripe' | 'sarung' | 'lab' | 'almamater'};
 const CHARS: Record<string, CharSpec> = {
   darmo:    {skin: '#d99e6a', body: '#0e7c86', accent: '#7a3b12', hair: '#17120e', kind: 'peci', pattern: 'sarung'},
@@ -59,19 +65,67 @@ const POSE_ARMS: Record<Pose, [number, number, number, number]> = {
   hold: [196, 500, 316, 500], paint: [150, 580, 408, 438], laugh: [168, 548, 344, 548],
   point: [140, 565, 432, 360], think: [140, 565, 330, 372], shrug: [92, 392, 420, 392],
   thumbs: [140, 565, 408, 330], sit: [150, 545, 362, 545],
+  walkA: [108, 552, 382, 498], walkB: [152, 498, 412, 562], // ayun tangan lawan kaki
+  walkWaveA: [108, 552, 398, 190], walkWaveB: [152, 498, 456, 272], // tangan lambai BEROSILASI in-out tiap langkah
+  walkSwatA: [120, 566, 434, 238], walkSwatB: [152, 500, 434, 238],
+  sadWalkA: [142, 618, 368, 618], sadWalkB: [150, 612, 360, 624], // tangan lunglai
+  bow: [172, 612, 348, 612], inspect: [150, 560, 428, 470], // condong, tangan kanan mencapai flank
+  inspectDeep: [168, 600, 442, 400], inspectPat: [168, 600, 426, 352], // jongkok: tangan di lutut + telapak di flank / terangkat menepuk
+  presentDown: [96, 548, 416, 548], // dua telapak turun: "turun sekitar setengah" 
+  reach: [132, 566, 424, 178], cover: [148, 306, 364, 306], // angkat tangan / kaget tutup wajah
+  swat: [118, 566, 436, 232], swatLow: [128, 540, 352, 330], // menepis lalat atas / melintang wajah
+  count: [146, 580, 434, 332], note: [238, 474, 332, 522], // menunjuk menghitung / mencatat di clipboard
+  install: [92, 344, 214, 298], // dua tangan mendorong mantel ke kiri (ke sapi)
+  laughPoint: [192, 562, 436, 348], celebrate: [106, 208, 410, 186],
+  present: [118, 502, 432, 428], presentL: [82, 424, 382, 562],
+  sadBow: [148, 622, 364, 622], waveAsk: [104, 462, 398, 190], waveAskB: [104, 462, 456, 272],
+};
+// kaki per pose: [kakiKiriX, kakiKiriY, kakiKananX, kakiKananY]; jalan = satu
+// kaki menapak jauh, satu terangkat menekuk; nunduk/sedih = kaki rapat.
+const POSE_LEGS: Partial<Record<Pose, [number, number, number, number]>> = {
+  walkA: [128, 784, 378, 716], walkB: [162, 716, 392, 784],
+  walkWaveA: [128, 784, 378, 716], walkWaveB: [162, 716, 392, 784],
+  walkSwatA: [128, 784, 378, 716], walkSwatB: [162, 716, 392, 784],
+  sadWalkA: [168, 784, 336, 738], sadWalkB: [188, 738, 352, 784], // langkah pelan pendek
+  bow: [204, 784, 312, 784], inspect: [196, 784, 330, 784],
+  inspectDeep: [150, 784, 368, 784], inspectPat: [150, 784, 368, 784], // kaki lebar jongkok
+  presentDown: [188, 784, 336, 784], waveAsk: [176, 784, 344, 784], waveAskB: [196, 784, 328, 784],
+  cover: [182, 784, 334, 784], swat: [176, 784, 342, 784], swatLow: [186, 784, 332, 784],
+  count: [188, 784, 340, 784], install: [172, 784, 348, 784], // kuda-kuda mendorong
+  celebrate: [168, 784, 348, 784], sadBow: [212, 784, 304, 784],
+  laughPoint: [190, 784, 336, 784], present: [192, 784, 334, 784], presentL: [192, 784, 334, 784],
+};
+// badan atas miring + kepala nunduk per pose (rad, px) — bukan cuma geser kartu
+const POSE_UPPER: Partial<Record<Pose, [number, number]>> = {
+  bow: [0.13, 26], inspect: [0.16, 38], inspectDeep: [0.24, 64], inspectPat: [0.21, 56],
+  presentDown: [0.08, 20], waveAskB: [-0.09, 2],
+  sadBow: [0.09, 24], sadWalkA: [0.08, 20], sadWalkB: [0.08, 20],
+  count: [0.05, 12], note: [0.06, 18], install: [-0.09, 8], laughPoint: [0.07, 6],
+  swat: [-0.1, 0], swatLow: [-0.07, 8], cover: [-0.05, 4], reach: [-0.04, -4],
+  celebrate: [-0.03, -6], waveAsk: [-0.05, 2], walkA: [0.05, 4], walkB: [-0.05, 4],
+  walkWaveA: [0.04, 2], walkWaveB: [-0.04, 2], walkSwatA: [-0.06, 4], walkSwatB: [-0.1, 2],
 };
 function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
   return canvasTex(`char-${name}-${pose}-${expr}-${prop ?? ''}`, 512, 820, (c) => {
     const s = CHARS[name];
     c.lineJoin = 'round'; c.lineCap = 'round';
     const [lx, ly, rx, ry] = POSE_ARMS[pose];
-    // legs + sandals (stick limbs, planted)
-    c.strokeStyle = INK; c.lineWidth = 26;
-    c.beginPath(); c.moveTo(216, 600); c.lineTo(196, 772); c.moveTo(296, 600); c.lineTo(316, 772); c.stroke();
-    c.strokeStyle = '#33304a'; c.lineWidth = 15;
-    c.beginPath(); c.moveTo(216, 600); c.lineTo(196, 772); c.moveTo(296, 600); c.lineTo(316, 772); c.stroke();
-    c.fillStyle = '#5c3d24';
-    c.beginPath(); c.ellipse(186, 786, 42, 15, 0, 0, 7); c.ellipse(330, 786, 42, 15, 0, 0, 7); c.fill();
+    const [flx, fly, frx, fry] = POSE_LEGS[pose] ?? [196, 784, 316, 784];
+    // kaki dua ruas (lutut menekuk): langkah jalan terbaca, kaki tumpu menapak
+    const leg = (hx: number, fx: number, fy: number, bend: number) => {
+      const kx = (hx + fx) / 2 + bend, ky = (600 + fy) / 2 + 12;
+      c.strokeStyle = INK; c.lineWidth = 26;
+      c.beginPath(); c.moveTo(hx, 600); c.quadraticCurveTo(kx, ky, fx, fy - 12); c.stroke();
+      c.strokeStyle = '#33304a'; c.lineWidth = 15;
+      c.beginPath(); c.moveTo(hx, 600); c.quadraticCurveTo(kx, ky, fx, fy - 12); c.stroke();
+      c.fillStyle = '#5c3d24';
+      c.beginPath(); c.ellipse(fx + (fx < 256 ? -10 : 12), fy, 42, 15, 0, 0, 7); c.fill();
+    };
+    leg(216, flx, fly, flx < 200 ? -16 : 10);
+    leg(296, frx, fry, frx > 330 ? 18 : -8);
+    // badan atas + kepala + tangan + prop miring/nunduk sebagai satu kesatuan
+    const [lean, headDy] = POSE_UPPER[pose] ?? [0, 0];
+    c.save(); c.translate(256, 626); c.rotate(lean); c.translate(-256, -626);
     // arms (sleeve + ink), drawn before body so shoulders tuck in
     for (const [hx, hy, sx] of [[lx, ly, 176], [rx, ry, 336]] as const) {
       const mx = (sx + hx) / 2 + (hx < 256 ? -26 : 26), my = (380 + hy) / 2 + 30;
@@ -123,6 +177,7 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.fillStyle = s.accent; c.beginPath(); c.moveTo(214, 336); c.lineTo(256, 392); c.lineTo(298, 336); c.quadraticCurveTo(256, 356, 214, 336); c.fill();
       c.strokeStyle = INK; c.lineWidth = 7; c.stroke();
     }
+    c.save(); c.translate(0, headDy); // kepala nunduk/mendongak per aksi
     // head (bean)
     if (s.kind === 'hijab') {
       c.fillStyle = s.hair; c.strokeStyle = INK; c.lineWidth = 11;
@@ -170,6 +225,7 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
     else { c.beginPath(); c.arc(256, 272, 20, 0.2, Math.PI - 0.2); c.stroke(); }
     c.fillStyle = 'rgba(240,130,110,0.4)';
     c.beginPath(); c.ellipse(178, 262, 24, 14, 0, 0, 7); c.ellipse(334, 262, 24, 14, 0, 0, 7); c.fill();
+    c.restore(); // kepala selesai
     // hand props — selalu kontak tangan
     if (prop === 'kuas') { // kuas cat di tangan kanan, ujung cat hitam
       c.save(); c.translate(rx, ry); c.rotate(0.55);
@@ -216,6 +272,14 @@ function charTex(name: string, pose: Pose, expr: Expr, prop?: string) {
       c.fillStyle = '#b8862e'; c.font = '800 40px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('★', 256, 490);
     }
+    if (prop === 'kuasTurun') { // kuas disimpan, ujung ke bawah di tangan lunglai
+      c.save(); c.translate(rx, ry); c.rotate(2.75);
+      c.fillStyle = '#b07a45'; c.strokeStyle = INK; c.lineWidth = 8; rr(c, -15, -104, 30, 112, 10); c.fill(); c.stroke();
+      c.fillStyle = '#c9ccd6'; rr(c, -21, -152, 42, 52, 6); c.fill(); c.stroke();
+      c.fillStyle = '#1c1410'; c.beginPath(); c.moveTo(-21, -152); c.lineTo(21, -152); c.lineTo(9, -214); c.quadraticCurveTo(0, -226, -9, -214); c.closePath(); c.fill(); c.stroke();
+      c.restore();
+    }
+    c.restore(); // badan atas selesai
   });
 }
 
@@ -882,7 +946,13 @@ function stageSet(g: THREE.Group) {
 }
 
 // ---------- actors & scenes ----------
-type Actor = {char: string; x: number; z: number; s?: number; pose: Pose; expr: Expr; prop?: string; bounce?: boolean; phase?: number; flip?: boolean; brushAnim?: boolean};
+// Aksi cerita per aktor (bukan bounce/joget): dimainkan dari frame lokal
+// adegan di buildScene — pose berganti per fase aksi, posisi berpindah nyata
+// untuk jalan/mundur, kaki menapak selain langkah jalan.
+type Act = 'paint' | 'laughPoint' | 'coverReach' | 'swatBack' | 'count' | 'note'
+  | 'present' | 'presentBeat' | 'shrugOnce' | 'inspect' | 'celebrate' | 'install' | 'sadWalk'
+  | 'walkWaveAsk' | 'waveAsk';
+type Actor = {char: string; x: number; z: number; s?: number; pose: Pose; expr: Expr; prop?: string; act?: Act; phase?: number; flip?: boolean; brushAnim?: boolean};
 const A = (char: string, x: number, z: number, pose: Pose, expr: Expr, extra: Partial<Actor> = {}): Actor => ({char, x, z, pose, expr, ...extra});
 type Scene = {
   word: number; camA: V3; camB: V3; lookA: V3; lookB: V3; fov: number; roll: number;
@@ -900,19 +970,19 @@ const SCENES: Scene[] = [
     cows: [{coat: 'zebra', x: -0.78, z: -1.0, s: 1.05, ry: -0.42, headDown: -0.35, tailAmp: 0.45, tailSpeed: 0.24, stamp: true}],
     fly: [[-0.5, 2.05, -1.1, 3, 0.5]],
     actors: [
-      A('darmo', -0.98, -0.18, 'paint', 'proud', {s: 1.12, prop: 'kuas', brushAnim: true}),
-      A('tetangga', -1.88, -2.45, 'laugh', 'laugh', {s: 0.95, bounce: true}),
-      A('anak', 1.85, -3.3, 'handsup', 'laugh', {s: 0.82, bounce: true, phase: 0.8}),
+      A('darmo', -0.98, -0.18, 'paint', 'proud', {s: 1.12, prop: 'kuas', brushAnim: true, act: 'paint'}),
+      A('tetangga', 1.22, -2.85, 'laughPoint', 'laugh', {s: 0.9, act: 'laughPoint', flip: true}), // ketawa sambil menunjuk sapi
+      A('anak', 1.85, -3.3, 'cover', 'open', {s: 0.82, act: 'coverReach'}), // kaget tutup wajah -> angkat tangan
     ],
   },
   { // 2 Sialnya: kepala sapi MENUNDUK makan jauh dari wajah Pak Darmo (celah
     // vertikal jelas), ekor mengibas di sisi badan, lalat mengerubungi flank
-    word: 15, camA: [-0.78, 1.5, 4.28], camB: [0.42, 1.44, 4.02], lookA: [-0.18, 1.28, -1.0], lookB: [0.02, 1.26, -0.95], fov: 70, roll: 0.02,
+    word: 15, camA: [-0.55, 1.52, 4.62], camB: [0.28, 1.46, 4.38], lookA: [-0.05, 1.28, -1.0], lookB: [0.08, 1.26, -0.95], fov: 70, roll: 0.02,
     sky: PAGI, fog: '#c4dcf0', mode: 'lalat',
     cows: [{coat: 'cokelat', x: -0.62, z: -1.2, s: 1.08, ry: -0.3, tailAmp: 0.95, tailSpeed: 0.62, headDown: 0.85, jitter: true}],
     fly: [[-0.62, 2.0, -1.2, 15, 0.55]],
     actors: [
-      A('darmo', 1.08, 0.22, 'wave', 'annoyed', {s: 1.06, flip: true}),
+      A('darmo', 0.8, 0.22, 'swat', 'annoyed', {s: 1.06, flip: true, act: 'swatBack'}), // menepis lalat + mundur PENDEK, utuh dari tepi kanan
     ],
   },
   { // 3 Peneliti Jepang: ENAM sapi satu baris TERPISAH celah jelas, peneliti utuh
@@ -924,8 +994,8 @@ const SCENES: Scene[] = [
     ],
     fly: [[0, 1.45, -2.5, 8, 1.4]],
     actors: [
-      A('peneliti', -1.28, 0.35, 'point', 'open', {s: 1.06, prop: 'clipboard'}),
-      A('peneliti2', 1.28, 0.3, 'hold', 'smile', {s: 1.02, prop: 'clipboard'}),
+      A('peneliti', -1.42, 0.35, 'count', 'open', {s: 1.06, act: 'count'}), // menunjuk menghitung sapi satu-satu
+      A('peneliti2', 1.28, 0.3, 'note', 'smile', {s: 1.02, prop: 'clipboard', act: 'note'}), // mencatat hasil hitungan
     ],
   },
   { // 4 Hasilnya: lalat nempel turun sekitar setengah (-50% overlay utuh)
@@ -934,7 +1004,7 @@ const SCENES: Scene[] = [
     cows: [{coat: 'zebra', x: -0.9, z: -1.0, s: 0.94, ry: -0.42, headDown: 0.42, tailAmp: 0.15, tailSpeed: 0.11}],
     fly: [[0.62, 2.55, -2.2, 4, 0.45]],
     actors: [
-      A('peneliti', 0.82, -0.18, 'thumbs', 'proud', {s: 1.0}),
+      A('peneliti', 0.95, -0.18, 'presentL', 'proud', {s: 1.0, act: 'presentBeat'}), // beat: tunjuk grafik -> tunjuk sapi -> telapak turun -> angguk
     ],
   },
   { // 5 Garis hitam saja tidak membantu: sapi UTUH dalam frame, bukan bau tapi pola
@@ -943,7 +1013,7 @@ const SCENES: Scene[] = [
     cows: [{coat: 'hitamgaris', x: -0.98, z: -1.05, s: 1.0, ry: -0.34, headDown: 0.5, tailAmp: 0.8, tailSpeed: 0.52, jitter: true}],
     fly: [[-0.98, 1.95, -1.05, 13, 0.5]],
     actors: [
-      A('peneliti', 1.3, 0.42, 'shrug', 'annoyed', {s: 1.04}),
+      A('peneliti', 1.12, 0.42, 'count', 'annoyed', {s: 1.04, flip: true, act: 'shrugOnce'}), // menunjuk sapi -> shrug sekali -> geleng
     ],
   },
   { // 6 POV lalat: sapi utuh, lalat MENURUN mencoba mendarat di punggung,
@@ -960,7 +1030,7 @@ const SCENES: Scene[] = [
     cows: [{coat: 'zebra', x: -0.66, z: -0.95, s: 1.02, ry: -0.43, tailAmp: 0.05, tailSpeed: 0.07, headDown: 0.78}],
     fly: [[2.3, 2.7, -2.8, 1, 0.4]],
     actors: [
-      A('darmo', -1.02, 0.1, 'stand', 'smile', {s: 1.08}),
+      A('darmo', -1.02, 0.1, 'inspect', 'smile', {s: 1.08, act: 'inspect'}), // nunduk memeriksa sapi tenang -> presentasi
     ],
   },
   { // 8 IG NOBEL 2025 — papan utuh, semua tokoh utuh dalam frame
@@ -969,10 +1039,10 @@ const SCENES: Scene[] = [
     cows: [],
     fly: [],
     actors: [
-      A('peneliti', -0.58, 0.14, 'handsup', 'proud', {s: 1.2, prop: 'piala', bounce: true}),
-      A('peneliti2', 0.6, 0.0, 'wave', 'proud', {s: 1.12, prop: 'medali', bounce: true, phase: 1.4}),
-      A('tetangga', 1.5, -1.55, 'handsup', 'laugh', {s: 1.0, bounce: true, phase: 0.7}),
-      A('darmo', -1.48, -1.2, 'handsup', 'laugh', {s: 1.04, bounce: true, phase: 2.1}),
+      A('peneliti', -0.58, 0.14, 'celebrate', 'proud', {s: 1.2, prop: 'piala', act: 'celebrate'}), // angkat piala sekali lalu tahan
+      A('peneliti2', 0.6, 0.0, 'reach', 'proud', {s: 1.12, prop: 'medali', act: 'celebrate', phase: 6}),
+      A('tetangga', 1.5, -1.55, 'laughPoint', 'laugh', {s: 1.0, act: 'laughPoint', flip: true}),
+      A('darmo', -1.48, -1.2, 'celebrate', 'laugh', {s: 1.04, act: 'celebrate', phase: 12}),
     ],
   },
   { // 9 MANCEZ IPB — mantel melengkung dipasang, papan utuh, mahasiswi UTUH
@@ -982,8 +1052,8 @@ const SCENES: Scene[] = [
     cows: [{coat: 'mantel', x: -0.9, z: -0.98, s: 0.92, ry: -0.4, headDown: 0.55, tailAmp: 0.18, tailSpeed: 0.12, dropStart: 1412}],
     fly: [[-0.75, 1.95, -1.1, 4, 0.5]],
     actors: [
-      A('mahasiswa', 0.98, 0.08, 'point', 'proud', {s: 1.04}),
-      A('mahasiswi', 1.82, -1.8, 'thumbs', 'smile', {s: 0.96}),
+      A('mahasiswa', 0.74, -0.22, 'install', 'proud', {s: 1.04, act: 'install'}), // memasang/mendorong mantel ke sapi
+      A('mahasiswi', 1.62, -1.45, 'presentL', 'smile', {s: 0.96, act: 'present'}), // menunjuk mantel MANCEZ
     ],
   },
   { // 10 Cat pudar, baru enam ekor (5 latar terpisah + utama), larangan cat
@@ -991,7 +1061,7 @@ const SCENES: Scene[] = [
     word: 110, camA: [-0.22, 2.5, 5.45], camB: [-0.38, 2.36, 5.12], lookA: [-0.02, 1.16, -1.25], lookB: [-0.08, 1.14, -1.2], fov: 72, roll: -0.02,
     sky: PAGI, fog: '#c4dcf0', mode: 'pudar',
     cows: [
-      {coat: 'pudar', x: -1.18, z: -0.52, s: 0.92, ry: -0.38, headDown: -0.2, tailAmp: 0.45, tailSpeed: 0.32},
+      {coat: 'pudar', x: -1.05, z: -0.82, s: 0.92, ry: -0.38, headDown: -0.2, tailAmp: 0.45, tailSpeed: 0.32}, // mundur: celah kedalaman jelas dari jalur jalan Darmo di foreground
       // lima sapi latar DI DEPAN kandang (kandang digeser mundur khusus
       // adegan ini), baris jelas terpisah, cukup besar untuk terbaca
       ...([[-2.2, -2.95], [-1.1, -2.62], [0, -2.95], [1.1, -2.62], [2.2, -2.95]] as const).map(([x, z], i) => ({
@@ -999,9 +1069,9 @@ const SCENES: Scene[] = [
         x, z, s: 0.8, ry: -1.15, tailAmp: 0.36, phase: i + 1,
       })),
     ],
-    fly: [[-0.85, 1.95, -0.95, 6, 0.45]],
+    fly: [[-0.75, 1.95, -1.15, 6, 0.45]],
     actors: [
-      A('darmo', -1.3, 0.08, 'stand', 'sad', {s: 1.06, prop: 'kuas'}),
+      A('darmo', -1.3, 0.08, 'sadBow', 'sad', {s: 1.06, prop: 'kuasTurun', act: 'sadWalk'}), // sedih nunduk -> jalan pelan menyimpan kuas
     ],
   },
   { // 11 Bukan obat mahal tapi kostum zebra — botol kecil di peti kanan,
@@ -1011,7 +1081,7 @@ const SCENES: Scene[] = [
     cows: [{coat: 'zebra', x: -0.88, z: -0.92, s: 1.08, ry: -0.4, tailAmp: 0.22, headDown: -0.5, stamp: true}],
     fly: [[-0.55, 2.1, -1.0, 4, 0.45]],
     actors: [
-      A('darmo', -1.02, 0.0, 'thumbs', 'proud', {s: 1.08}),
+      A('darmo', -1.02, 0.0, 'present', 'proud', {s: 1.08, act: 'presentBeat'}), // beat gestur kostum zebra
     ],
   },
   { // 12 Penutup loop: sapi belang jalan, ketawa atau penasaran?
@@ -1020,9 +1090,9 @@ const SCENES: Scene[] = [
     cows: [{coat: 'zebra', x: -0.8, z: -0.95, s: 1.06, ry: -0.43, headDown: -0.25, tailAmp: 0.36, tailSpeed: 0.22, walk: true}],
     fly: [[-0.5, 2.05, -1.05, 3, 0.5]],
     actors: [
-      A('darmo', -1.02, 0.02, 'wave', 'smile', {s: 1.1}),
-      A('tetangga', -1.48, -1.4, 'laugh', 'laugh', {s: 0.92, bounce: true}),
-      A('anak', 1.85, -3.3, 'wave', 'open', {s: 0.82, bounce: true, phase: 0.8}),
+      A('darmo', -1.08, 0.02, 'walkWaveA', 'smile', {s: 1.1, act: 'walkWaveAsk'}), // jalan mengikuti sapi -> melambai bertanya
+      A('tetangga', 1.22, -2.6, 'laughPoint', 'laugh', {s: 0.9, act: 'laughPoint', flip: true}),
+      A('anak', 1.85, -3.3, 'waveAsk', 'open', {s: 0.82, act: 'waveAsk'}),
     ],
   },
 ];
@@ -1124,7 +1194,7 @@ function buildScene(idx: number, frame: number, camPos: THREE.Vector3) {
     slab(g, '#d8cfb8', '#b3a582'); // pelataran kampus
     campusBuilding(g);
     mangoTree(g, -4.4, -3.2, 1.05); bananaTree(g, 4.6, -3.0, 0.9);
-    ember3d(g, 0.52, -0.3, '#2e8b6e', 0.95); // ember UTUH dalam frame
+    ember3d(g, 1.18, -0.62, '#2e8b6e', 0.95); // ember UTUH dalam frame, bebas kaki mahasiswa
     karung(g, -2.45, -1.5, '#d9c49a', 'PAKAN');
     fgTufts(g, 3.3);
   }
@@ -1148,7 +1218,7 @@ function buildScene(idx: number, frame: number, camPos: THREE.Vector3) {
   }
   if (sc.mode === 'mancez') signBoard(g, 0.85, -3.4, 1.55, boardTex('mancez', [['MANCEZ', 168, '#1e3a6e'], ['MANTEL ZEBRA · IPB', 66, '#c0392b']], '#fff6dd', '#1e3a6e'), -0.06, 2.55);
   if (sc.mode === 'pudar') {
-    signBoard(g, 1.32, -1.95, 1.42, boardTex('enam', [['BARU', 112, '#241726'], ['6 EKOR', 156, '#c0392b']]), 0.06, 1.72);
+    signBoard(g, 1.32, -1.95, 1.42, boardTex('enam', [['PUNYA DARMO', 92, '#241726'], ['BARU 6 EKOR', 108, '#c0392b']]), 0.06, 1.72); // klarifikasi: bukan 6 sapi riset
     // kaleng cat rumah + tanda larang UTUH di atas peti kanan: di atas
     // zona caption, jauh dari moncong, label besar terbaca.
     box(g, [1.02, 0.2, -0.5], [0.72, 0.4, 0.6], '#ffffff', [0, -0.12, 0], plankTex('#a87c50', '#8a6238'));
@@ -1243,25 +1313,147 @@ function buildScene(idx: number, frame: number, camPos: THREE.Vector3) {
     plane(rw, [0, 0.15, 0.31], 0.82, 0.22, boardTex('landasan', [['LANDASAN', 118, '#ffd84a']], '#33304a', '#ffd84a'), [-0.5, 0, 0]);
     g.add(rw); shadowBlob(g, 0.3, 0.02, 0.75, 1.4);
   }
-  // aktor bean-head (billboard, kaki menapak, bayangan kontak)
+  // aktor bean-head (billboard, kaki menapak, bayangan kontak mengikuti posisi)
+  const localF = frame - SCENE_STARTS[idx];
   for (const a of sc.actors) {
     const h = 1.78 * (a.s ?? 1);
     const ph = a.phase ?? 0;
-    // AKSI dimainkan, bukan pose beku: mengecat = goyang kuas maju-mundur,
-    // ketawa = loncat+oleng, menghitung/menunjuk = angguk ritmis, melambai = ayun.
-    let dx = 0, bounce = 0, tilt = 0;
-    if (a.pose === 'paint') { dx = Math.sin(frame * 0.22) * 0.07; bounce = Math.abs(Math.sin(frame * 0.22)) * 0.03; tilt = Math.sin(frame * 0.22) * 0.055; }
-    else if (a.pose === 'laugh' || a.bounce) { bounce = Math.abs(Math.sin(frame * 0.32 + ph)) * 0.11; tilt = Math.sin(frame * 0.32 + ph) * 0.05; }
-    else if (a.pose === 'point') { bounce = Math.abs(Math.sin(frame * 0.18 + ph)) * 0.045; tilt = Math.sin(frame * 0.18 + ph) * 0.04; } // menghitung satu-satu
-    else if (a.pose === 'wave') { tilt = Math.sin(frame * 0.2 + ph) * 0.045; bounce = Math.abs(Math.sin(frame * 0.1 + ph)) * 0.03; }
-    else if (a.pose === 'shrug') { bounce = Math.abs(Math.sin(frame * 0.14 + ph)) * 0.05; tilt = Math.sin(frame * 0.14 + ph) * 0.035; }
-    else { bounce = Math.sin(frame * 0.06 + ph) * 0.018; tilt = Math.sin(frame * 0.05 + ph) * 0.015; } // napas/idle
-    shadowBlob(g, a.x + dx, a.z, 0.42 * (a.s ?? 1));
-    const card = plane(g, [a.x + dx, h / 2 + bounce, a.z], h * 0.625, h,
-      charTex(a.char, a.pose, a.expr, a.brushAnim ? undefined : a.prop));
+    const local = Math.max(0, localF);
+    const pulse = (st: number, len: number) =>
+      local > st && local < st + len ? Math.sin(Math.PI * (local - st) / len) : 0;
+    const ease = (st: number, len: number) => smooth((local - st) / len);
+    const alt = (pa: Pose, pb: Pose, period: number): Pose =>
+      Math.floor(local / period) % 2 ? pb : pa;
+    // AKSI CERITA dimainkan per fase (arahan bubub 2026-12-14): TIDAK ada
+    // bounce/joget bawaan. dy hanya untuk langkah jalan / kaget sekali;
+    // selebihnya kaki menapak, gerakan dari pose tangan-kaki-kepala + posisi.
+    let poseNow: Pose = a.pose;
+    let exprNow: Expr = a.expr;
+    let dx = 0, dz = 0, dy = 0, tilt = 0, squash = 1;
+    switch (a.act) {
+      case 'paint': // mengecat: badan condong mengikuti sapuan kuas, kaki diam
+        dx = Math.sin(local * 0.16) * 0.035; tilt = Math.sin(local * 0.16) * 0.035; break;
+      case 'laughPoint': // ketawa menunjuk: bahu bergetar kecil, TANPA loncat
+        tilt = Math.sin(local * 0.5 + ph) * 0.016; dx = Math.sin(local * 0.5 + ph) * 0.006; break;
+      case 'coverReach': // kaget tutup wajah (lompat kaget sekali) -> angkat tangan penasaran, tahan
+        poseNow = local < 42 ? 'cover' : 'reach';
+        dy = pulse(2, 18) * 0.045;
+        tilt = local < 42 ? -0.03 : Math.sin(local * 0.18) * 0.02; break;
+      case 'swatBack': // menepis lalat bergantian atas/melintang, lalu melangkah mundur, menepis lagi
+        if (local < 64) {
+          poseNow = alt('swat', 'swatLow', 16);
+          dx = ease(0, 64) * 0.04; dz = -ease(0, 64) * 0.06;
+          tilt = Math.sin(local * 0.196) * 0.055;
+        } else if (local < 150) {
+          poseNow = alt('walkSwatA', 'walkSwatB', 13);
+          dx = 0.04 + ease(64, 86) * 0.08; dz = -0.06 - ease(64, 86) * 0.1;
+          dy = Math.abs(Math.sin(local * 0.24)) * 0.018; tilt = Math.sin(local * 0.24) * 0.025;
+        } else {
+          poseNow = alt('swat', 'swatLow', 16); dx = 0.12; dz = -0.16;
+          tilt = Math.sin(local * 0.196) * 0.055;
+        } break;
+      case 'count': { // melangkah menyusuri baris sapi, berhenti menunjuk + angguk tiap hitungan
+        const seg = Math.min(2, Math.floor(local / 62));
+        const targets = [0, 0.24, 0.48];
+        dx = lerp(seg === 0 ? 0 : targets[seg - 1], targets[seg], ease(seg * 62, 16));
+        poseNow = local % 62 < 16 && local > 4 ? alt('walkA', 'walkB', 8) : 'count';
+        dy = poseNow.startsWith('walk') ? Math.abs(Math.sin(local * 0.39)) * 0.012 : 0;
+        tilt = pulse(seg * 62 + 20, 22) * 0.045; break;
+      }
+      case 'note': // mencatat sambil nunduk, lalu angkat clipboard mempresentasikan
+        poseNow = local < 150 ? 'note' : 'present';
+        tilt = local < 150 ? Math.sin(local * 0.3) * 0.012 + pulse(46, 26) * 0.03 : -0.015; break;
+      case 'present': { // angkat tangan presentasi SEKALI lalu tahan + angguk
+        const dir = a.pose === 'presentL' ? -1 : 1;
+        dx = dir * ease(4, 20) * 0.04;
+        tilt = lerp(0.05, -0.015, ease(4, 20)) + pulse(32, 26) * 0.035 + pulse(98, 26) * 0.03; break;
+      }
+      case 'presentBeat': { // gestur mengikuti beat kata, bukan pose-hold:
+        // tunjuk grafik/atas -> tunjuk sapi -> dua telapak turun -> present+angguk -> jempol
+        const dir = a.pose === 'presentL' ? -1 : 1; // arah sapi dari aktor
+        const beat = Math.min(5, Math.floor(local / 24));
+        const poses: Pose[] = [dir < 0 ? 'reach' : 'count', dir < 0 ? 'presentL' : 'present',
+          'presentDown', dir < 0 ? 'presentL' : 'present', 'thumbs', dir < 0 ? 'presentL' : 'present'];
+        poseNow = poses[beat];
+        const steps = [0, 0.07, 0.03, 0.09, 0.05, 0.09];
+        const from = beat === 0 ? 0 : steps[beat - 1];
+        dz = lerp(from, steps[beat], ease(beat * 24, 12)); // langkah kecil ke kamera antar-beat (menjauhi moncong sapi)
+        tilt = pulse(beat * 24 + 8, 18) * 0.04 + (beat >= 3 ? pulse(beat * 24 + 14, 16) * 0.03 : 0); // angguk tiap beat
+        exprNow = beat === 1 || beat === 2 ? 'open' : 'proud';
+        break;
+      }
+      case 'shrugOnce': // menunjuk sapi -> shrug SEKALI tahan -> nunduk geleng-geleng
+        if (local < 52) { poseNow = 'count'; tilt = pulse(14, 24) * 0.04; }
+        else if (local < 118) { poseNow = 'shrug'; dx = ease(52, 20) * 0.06; tilt = lerp(0.04, 0, ease(52, 18)); }
+        else { poseNow = 'bow'; dx = 0.06; tilt = Math.sin((local - 118) * 0.35) * 0.04 * Math.max(0, 1 - (local - 118) / 60); }
+        break;
+      case 'inspect': // berdiri -> condong -> JONGKOK nunduk telapak di flank -> tepuk 2x -> bangkit -> presentasi angguk
+        if (local < 16) { poseNow = 'present'; exprNow = 'smile'; }
+        else if (local < 34) {
+          poseNow = 'inspect'; exprNow = 'smile';
+          const t = ease(16, 18); squash = lerp(1, 0.93, t); dx = t * 0.2; dz = -t * 0.08; tilt = t * 0.025;
+        } else if (local < 78) {
+          poseNow = local < 50 ? 'inspectDeep' : local < 60 ? 'inspectPat' : local < 68 ? 'inspectDeep' : 'inspectPat';
+          exprNow = 'open';
+          squash = lerp(0.93, 0.87, ease(34, 14)); dx = 0.2; dz = -0.08;
+          tilt = 0.03 + pulse(52, 14) * 0.015 + pulse(70, 14) * 0.015; // ikut menekan saat menepuk flank
+        } else if (local < 96) {
+          poseNow = 'inspect'; exprNow = 'smile';
+          const t = ease(78, 18); squash = lerp(0.87, 0.97, t); dx = lerp(0.2, 0.08, t); dz = lerp(-0.08, -0.03, t); tilt = (1 - t) * 0.02;
+        } else {
+          poseNow = 'present'; exprNow = 'proud';
+          squash = lerp(0.97, 1, ease(96, 10)); dx = 0.08; dz = -0.03;
+          tilt = pulse(100, 20) * 0.04; // angguk penutup
+        } break;
+      case 'celebrate': // angkat tangan/piala SEKALI (antisipasi jongkok kecil) lalu TAHAN, bukan joget
+        poseNow = local < ph + 8 ? 'present' : a.pose;
+        squash = 1 - 0.05 * pulse(ph, 14) + 0.02 * pulse(ph + 14, 18);
+        tilt = lerp(0.03, -0.02, ease(ph + 8, 18)); break;
+      case 'install': // mendorong/memasang mantel ke sapi, lalu menunjuk hasilnya
+        if (local < 150) {
+          poseNow = 'install';
+          dx = -0.02 - Math.sin(local * 0.11) * 0.055;
+          tilt = Math.sin(local * 0.11) * 0.03;
+          squash = 1 - 0.02 * (0.5 + 0.5 * Math.sin(local * 0.11));
+        } else { poseNow = 'presentL'; dx = -0.02; tilt = pulse(158, 26) * 0.03; }
+        break;
+      case 'sadWalk': // sedih nunduk, lalu jalan lunglai KE KAMERA-KIRI menjauhi
+        // sapi (foreground terus, celah layar+kedalaman jelas, TAK PERNAH
+        // melintasi bahu/leher sapi), berhenti nunduk di kiri frame.
+        if (local < 64) { poseNow = 'sadBow'; tilt = pulse(10, 44) * 0.03; }
+        else if (local < 184) {
+          poseNow = alt('sadWalkA', 'sadWalkB', 17);
+          const t = ease(64, 120);
+          dx = -0.36 * t; dz = 0.52 * t;
+          dy = Math.abs(Math.sin((local - 64) * 0.185)) * 0.012;
+          tilt = Math.sin((local - 64) * 0.185) * 0.018;
+        } else {
+          poseNow = 'sadBow'; dx = -0.36; dz = 0.52;
+          tilt = pulse(190, 30) * 0.03; // berhenti, nunduk sekali lagi
+        } break;
+      case 'walkWaveAsk': { // melangkah berpindah TERUS sambil tangan lambai
+        // berosilasi in-out tiap langkah (pose A/B), mendekat ke kamera
+        poseNow = alt('walkWaveA', 'walkWaveB', 10);
+        const t = clamp01(local / 132);
+        dx = 0.8 * (0.82 * t + 0.18 * smooth(t)); dz = 0.3 * t;
+        dy = Math.abs(Math.sin(local * 0.314)) * 0.02;
+        tilt = Math.sin(local * 0.314) * 0.025;
+        exprNow = local > 96 ? 'open' : 'smile'; // "ketawa atau penasaran?"
+        break;
+      }
+      case 'waveAsk': // melambai bertanya berosilasi, berat badan bergeser
+        poseNow = Math.floor((local + ph) / 11) % 2 ? 'waveAskB' : 'waveAsk';
+        tilt = Math.sin(local * 0.286 + ph) * 0.03; break;
+      default: // napas halus saja, kaki tetap menapak
+        tilt = Math.sin(local * 0.05 + ph) * 0.012;
+    }
+    shadowBlob(g, a.x + dx, a.z + dz, 0.42 * (a.s ?? 1) * (2 - squash));
+    const card = plane(g, [a.x + dx, h * squash / 2 + dy, a.z + dz], h * 0.625, h,
+      charTex(a.char, poseNow, exprNow, a.brushAnim ? undefined : a.prop));
     card.rotation.order = 'YXZ';
-    card.rotation.y = Math.atan2(camPos.x - a.x, camPos.z - a.z);
+    card.rotation.y = Math.atan2(camPos.x - (a.x + dx), camPos.z - (a.z + dz));
     card.rotation.z = tilt;
+    card.scale.y = squash;
     if (a.flip) card.scale.x = -1;
     if (a.brushAnim) {
       // KUAS MENYENTUH FLANK: ujung cat menempel permukaan rusuk (z -0.3,
@@ -1269,8 +1461,8 @@ function buildScene(idx: number, frame: number, camPos: THREE.Vector3) {
       // memanjang DARI ujung kuas mengikuti arah sapuan, memanjang saat
       // kuas bergerak turun-kanan, glossy agar terbaca di atas belang hitam
       // maupun putih.
-      const sweep = Math.sin(frame * 0.22);
-      const handX = a.x + dx + h * 0.186, handY = bounce + h * 0.466;
+      const sweep = Math.sin(local * 0.16);
+      const handX = a.x + dx + h * 0.186, handY = dy + h * 0.466;
       const rot = -0.55 + sweep * 0.38;
       const tipLen = 0.86;
       const tipX = handX + Math.sin(-rot) * tipLen;
